@@ -1,0 +1,2 @@
+# LenteraPadam
+Game Party Deduction
