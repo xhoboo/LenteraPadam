@@ -30,6 +30,33 @@ export const BLOOD_MOON = [5, 8, 11];
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 12;
 
+// ---------- Susunan buatan narator ----------
+export const countRoles = deck => { const c = {}; for (const r of deck) c[r] = (c[r] || 0) + 1; return c; };
+// Karakter tanpa kekuatan boleh banyak. Si Kembar selalu sepasang. Sisanya paling banyak 1.
+export const MANY = 'WA';
+// Yang harus dibetulkan sebelum susunan bisa dipakai. Kosong berarti boleh.
+export function deckError(deck, size) {
+  const c = countRoles(deck), n = deck.length, evil = [...deck].filter(r => ROLES[r] && isEvil(r)).length;
+  if (Object.keys(c).some(r => !ROLES[r]) || Object.entries(c).some(([r, k]) => (r === 'K' ? k !== 2 : !MANY.includes(r) && k > 1))) return 'Ada karakter yang jumlahnya tidak boleh.';
+  if (c.X !== 1) return 'Sang Kelam wajib ada';
+  if (n < size) return `Pilih ${size - n} karakter lagi`;
+  if (n > size) return `Kurangi ${n - size} karakter`;
+  if (evil >= n - evil) return 'Gelap harus lebih sedikit';
+  return '';
+}
+// Susunan tetap boleh dipakai, tetapi narator perlu tahu risikonya.
+export function deckWarnings(deck) {
+  const out = [], has = r => deck.includes(r), n = deck.length, evil = [...deck].filter(isEvil).length;
+  const usual = SETUPS.rendah[n] && [...SETUPS.rendah[n]].filter(isEvil).length;
+  if (usual && evil > usual) out.push(`Gelap ada ${evil}, biasanya ${usual} untuk ${n} pemain. Gelap bisa terlalu kuat.`);
+  if (usual && evil < usual) out.push(`Gelap cuma ${evil}, biasanya ${usual} untuk ${n} pemain. Terang bisa terlalu kuat.`);
+  if (![...'DTSJ'].some(has)) out.push('Tidak ada pencari petunjuk, jadi Terang akan sulit menemukan Sang Kelam.');
+  if (has('Y') && !has('D') && !has('S')) out.push('Bayangan Kelam tidak berguna tanpa Dukun atau Saksi.');
+  if (has('U') && ![...'DTS'].some(has)) out.push('Musang tidak berguna tanpa Juru Telisik, Dukun, atau Saksi.');
+  if (Object.keys(ROLES).filter(r => !isEvil(r) && r !== 'K' && !has(r)).length < 2) out.push('Hampir semua karakter Terang dipakai, jadi kedok Sang Kelam kurang dari 2.');
+  return out;
+}
+
 // title: untuk narator. say: dibacakan. ask: muncul di HP pemain.
 export const STEPS = {
   gelap: { title: 'Kaum Gelap saling melihat', say: 'Yang berjalan dalam gelap, bukalah mata. Kenali temanmu.' },

@@ -1,4 +1,4 @@
-import { ROLES, STEPS, SETUPS, BLOOD_MOON, MIN_PLAYERS, isEvil } from './roles.js';
+import { ROLES, STEPS, SETUPS, BLOOD_MOON, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings } from './roles.js';
 import { listen } from './live.js';
 
 const $ = s => document.querySelector(s);
@@ -17,7 +17,7 @@ let sess = load();
 if (sess && linkCode && sess.code !== linkCode) sess = null;
 let V = null;          // keadaan terakhir dari server
 let rev = 0, online = true, deadline = null, lastTurn = '';
-const ui = { sheet: null, fresh: false, sel: [], selKey: '', seen: false, assist: false, sure: false, code: linkCode, name: '' };
+const ui = { sheet: null, fresh: false, sel: [], selKey: '', seen: false, assist: false, sure: false, draft: null, code: linkCode, name: '' };
 
 async function post(path, data) {
   const mine = sess;
@@ -48,6 +48,7 @@ const FOLLOW_UP = 900; // harus lebih lama dari PING_GAP di lib/api.js
 let live = null, liveOn = false, pollTimer, newsTimer, fetching = false, again = false, misses = 0;
 const pause = () => {
   if (!online) return Math.min(1000 * 2 ** misses, 10000);
+  if (V?.practice) return V.busy ? 1000 : 25000; // latihan: cepat hanya selama bot berpikir
   if (!V?.live) return 1200;                 // server lokal tanpa Supabase
   if (!liveOn) return 3000;                  // Realtime belum tersambung
   return V.phase === 'vote' ? 6000 : 25000;
@@ -65,7 +66,8 @@ async function refresh() {
     if (mine === sess) { misses = 0; accept(out); }
   } catch (e) {
     if (mine === sess) {
-      if (e.status === 401 || e.status === 404) gone('Ruang sudah ditutup, atau kamu sudah keluar.');
+      if (e.status === 404) gone('Ruang ini sudah ditutup.', true);
+      else if (e.status === 401) gone('Kamu tidak lagi ada di ruang ini.');
       else { misses++; if (online) { online = false; render(); } }
     }
   }
@@ -73,7 +75,7 @@ async function refresh() {
   if (again) { again = false; refresh(); } else poll();
 }
 function accept(out) {
-  if (out.view.phase === 'gone') return gone('Kamu sudah keluar dari ruang ini.');
+  if (out.view.phase === 'gone') return gone(V?.practice ? 'Latihan selesai.' : V?.host ? 'Ruang ditutup.' : 'Kamu sudah keluar dari ruang.', V?.host);
   const back = !online;
   online = true;
   if (out.rev < rev) return;                 // jawaban lama yang datang terlambat
@@ -82,6 +84,7 @@ function accept(out) {
   shown = text;
   if (out.live && !live) live = listen(out.live, news, up => { liveOn = up; poll(); });
   if (!same || back) receive({ ...out.view, live: !!out.live });
+  if (!fetching) poll(); // sesudah aksi, jadwal cek berikutnya mengikuti keadaan baru
 }
 let shown = '';
 function connect() {
@@ -93,7 +96,8 @@ function connect() {
 let origin = location.origin;
 const roomUrl = () => `${origin}/?k=${V.code}`;
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch('/api/lan').then(r => r.json()).then(r => { if (r.origin) { origin = r.origin; render(); } }).catch(() => {});
-function gone(msg) { sess = null; V = null; keep(null); live?.close(); live = null; clearTimeout(pollTimer); clearTimeout(newsTimer); ui.sheet = null; render(); if (msg) toast(msg); }
+// closed: ruangnya sudah tidak ada, jadi kodenya tidak perlu tersisa di halaman awal.
+function gone(msg, closed) { if (closed) { ui.code = ''; history.replaceState(null, '', '/'); } sess = null; V = null; keep(null); live?.close(); live = null; clearTimeout(pollTimer); clearTimeout(newsTimer); ui.sheet = null; render(); if (msg) toast(msg); }
 function enter(r) { sess = { code: r.code, token: r.token }; keep(sess); history.replaceState(null, '', '/?k=' + r.code); V = null; render(); connect(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (sess) { live?.wake(); refresh(); } awake(); });
 addEventListener('online', () => { if (sess) { live?.wake(); refresh(); } });
@@ -180,21 +184,26 @@ function home() {
       <label class="field"><span>Namamu</span><input name="name" maxlength="12" autocomplete="off" value="${esc(ui.name)}" required></label>
       <button class="btn">Masuk</button>
     </form>
-    <div>${btn('Buat ruang sebagai narator', 'create', { alt: true })}<div style="text-align:center"><button class="link" data-act="sheet" data-id="rules">Cara main</button></div></div>`, cls: 'home', bare: true };
+    <div>${btn('Buat ruang sebagai narator', 'create', { alt: true })}<div style="text-align:center"><button class="link" data-act="practice">Latihan jadi narator</button></div><div style="text-align:center"><button class="link" data-act="sheet" data-id="rules">Cara main</button></div></div>`, cls: 'home', bare: true };
 }
 
 function hostView() {
   const n = V.players.length, s = V.step;
   switch (V.phase) {
     case 'lobby': {
-      const ok = n >= MIN_PLAYERS;
-      return { title: 'Ruang tunggu', nav: false,
-        body: `<div class="head"><p class="muted">Kode ruang</p><p class="code">${V.code}</p><p class="url">${esc(roomUrl().replace('http://', ''))}</p><div><button class="link" data-act="share">Bagikan tautan</button></div></div>
-        ${n ? `${everyone({ presence: true, pick: 'sel', on: ui.sel })}${P(ui.sel[0]) ? btn(`Keluarkan ${nm(ui.sel[0])}`, 'kick', { alt: true, id: ui.sel[0] }) : ''}` : '<p class="muted">Belum ada pemain. Bagikan kodenya, dan lentera mereka akan menyala di sini.</p>'}
-        <div class="head"><h2>Level</h2><div class="seg">${['rendah', 'menengah'].map(l => `<button data-act="level" data-id="${l}" aria-pressed="${V.level === l}">${l === 'rendah' ? 'Rendah' : 'Menengah'}</button>`).join('')}</div>
-        <p class="muted">${V.level === 'rendah' ? 'Semudah Werewolf. Cocok untuk yang baru pertama main.' : 'Ada racun, Saksi, dan lebih banyak tipuan.'}</p></div>
-        ${ok ? `<div class="panel"><h2>${n} pemain${BLOOD_MOON.includes(n) ? ', Malam Merah' : ''}</h2><p>${names(SETUPS[V.level][n])}</p></div>` : ''}`,
-        foot: btn(ok ? 'Bagikan karakter' : `Butuh ${MIN_PLAYERS - n} pemain lagi`, 'deal', { off: !ok }) };
+      const mine = V.level === 'custom' && V.custom, want = mine ? mine.size : MIN_PLAYERS, ok = mine ? n === want : n >= want;
+      const deck = mine ? mine.deck : SETUPS[V.level][n], red = mine ? mine.bloodMoon : BLOOD_MOON.includes(n);
+      const about = mine ? `Kamu yang menentukan karakternya. Ruang ini untuk ${want} pemain.` : V.level === 'rendah' ? 'Semudah Werewolf. Cocok untuk yang baru pertama main.' : 'Ada racun, Saksi, dan lebih banyak tipuan.';
+      const top = V.practice
+        ? `${head('Latihan jadi narator', 'Semua pemain di sini bot. Mereka memilih dan vote sendiri, kamu yang memandu.')}${everyone()}${mine ? '' : `<div class="head"><h2>Jumlah bot</h2>${chips('bots', n, MIN_PLAYERS)}</div>`}`
+        : `<div class="head"><p class="muted">Kode ruang</p><p class="code">${V.code}</p><p class="url">${esc(roomUrl().replace(/^https?:\/\//, ''))}</p><div><button class="link" data-act="share">Bagikan tautan</button></div></div>
+        ${n ? `${everyone({ presence: true, pick: 'sel', on: ui.sel })}${P(ui.sel[0]) ? btn(`Keluarkan ${nm(ui.sel[0])}`, 'kick', { alt: true, id: ui.sel[0] }) : ''}` : '<p class="muted">Belum ada pemain. Bagikan kodenya, dan lentera mereka akan menyala di sini.</p>'}`;
+      return { title: 'Ruang tunggu', back: 'Kembali', nav: false,
+        body: `${top}
+        <div class="head"><h2>Karakter</h2><div class="seg">${[['rendah', 'Rendah'], ['menengah', 'Menengah'], ['custom', 'Atur sendiri']].map(([l, t]) => `<button data-act="${l === 'custom' ? 'setup' : 'level'}" data-id="${l}" aria-pressed="${V.level === l}">${t}</button>`).join('')}</div>
+        <p class="muted">${about}</p></div>
+        ${deck ? `<div class="panel"><h2>${mine ? want : n} pemain${red ? ', Malam Merah' : ''}</h2><p>${names(deck)}</p>${mine ? '<div><button class="link" data-act="setup">Ubah susunan</button></div>' : ''}</div>` : ''}`,
+        foot: btn(ok ? 'Bagikan karakter' : `Butuh ${want - n} pemain lagi`, 'deal', { off: !ok }) };
     }
     case 'roles': return { title: 'Persiapan',
       body: `${head('Karakter sudah dibagikan', `${V.ready.length} dari ${n} pemain sudah paham karakternya.`)}${say(V.bloodMoon ? 'Malam ini bulannya merah. Dia nggak mau menunggu sampai besok.' : 'Pelabuhan ini nggak pernah benar-benar sepi. Tapi malam ini beda. Lentera di ujung dermaga mati duluan, lalu yang di sebelahnya.')}
@@ -222,7 +231,7 @@ function hostView() {
       let body = resultHead(r) + (r.executed ? say(`Kota sudah memutuskan. ${nm(r.executed)}, serahkan lenteramu.`) : '') + totals(r);
       if (wait) body += `<div class="panel warn"><h2>${nm(r.revenge.by)} adalah Pendendam</h2><p>Dia sedang memilih 1 orang untuk dibawa mati.</p></div>${ui.assist ? dock(alive(), { pick: 'revenge' }) : '<div><button class="link" data-act="assist">Pilihkan untuknya</button></div>'}`;
       return { title: `Vote ${V.night}`, body, foot: btn(wait ? 'Menunggu Pendendam' : `Mulai malam ${V.night + 1}`, 'night', { off: !!wait }) }; }
-    case 'end': return { title: 'Selesai', body: ending(), foot: btn('Main lagi', 'lobby') };
+    case 'end': return { title: 'Selesai', body: ending(), foot: btn('Main lagi', 'lobby') + (V.practice ? btn('Selesai latihan', 'shut', { alt: true }) : '') };
   }
 }
 const alive = () => V.players.filter(p => p.alive).map(p => p.id);
@@ -236,7 +245,7 @@ function curseNote() {
 function playerView() {
   const me = V.me, s = V.step;
   switch (V.phase) {
-    case 'lobby': return { title: `Ruang ${V.code}`, nav: false, body: `${head('Menunggu narator', `${V.players.length} lentera sudah menyala.`)}${everyone({ presence: true, sub: id => (id === me.id ? 'kamu' : '') })}`, foot: `<button class="link" data-act="leave">Keluar dari ruang</button>` };
+    case 'lobby': return { title: `Ruang ${V.code}`, back: 'Keluar', nav: false, body: `${head('Menunggu narator', `${V.players.length}${V.size ? ` dari ${V.size}` : ''} lentera sudah menyala.`)}${everyone({ presence: true, sub: id => (id === me.id ? 'kamu' : '') })}` };
     case 'roles': return { title: 'Persiapan', body: `${head('Ini dirimu malam ini', 'Pastikan tidak ada yang mengintip.')}${roleCard(me.role)}`, foot: me.ready ? btn('Menunggu yang lain', '', { off: true }) : btn('Aku sudah paham', 'ready', { off: !ui.read }) };
     case 'night': {
       const title = `Malam ${V.night}`;
@@ -267,13 +276,27 @@ function roleCard(r) {
 
 // ---------- Lembar ----------
 const sheets = {
+  exit: () => (V.practice ? ['Selesai latihan?', `<p>Game latihan ini akan dihapus.</p>${btn('Selesai latihan', 'shut')}${btn('Batal', 'close', { alt: true })}`]
+    : ['Tutup ruang ini?', `<p>${V.players.length} pemain akan kembali ke halaman awal, dan kode ${V.code} tidak bisa dipakai lagi.</p>${btn('Tutup ruang', 'shut')}${btn('Batal', 'close', { alt: true })}`]),
+  setup: () => {
+    const d = ui.draft;
+    d.size = Math.max(d.size, least()); // ada pemain baru masuk selagi mengatur
+    const deck = draftDeck(), bad = deckError(deck, d.size), evil = [...deck].filter(isEvil).length;
+    const group = t => `<div class="head"><h2 class="${t}">${t === 'terang' ? `Terang, ${deck.length - evil}` : `Gelap, ${evil}`}</h2><ul class="rows">${Object.keys(ROLES).filter(r => ROLES[r].team === t).map(roleRow).join('')}</ul></div>`;
+    return ['Atur sendiri', `<div class="head"><h2>Jumlah pemain</h2>${chips('size', d.size, least())}</div>
+      <div class="head"><h2>Isi dengan contoh</h2><div class="pair">${btn('Rendah', 'fill', { alt: true, id: 'rendah' })}${btn('Menengah', 'fill', { alt: true, id: 'menengah' })}</div></div>
+      ${group('gelap')}${group('terang')}
+      <div class="head"><h2>Malam Merah</h2><ul class="rows"><li><button class="role" data-act="blood" role="switch" aria-checked="${d.blood}"><span class="lamp ${d.blood ? '' : 'off'}">${lampSvg}</span><span class="stack"><b>${d.blood ? 'Menyala' : 'Mati'}</b><span class="muted">Sang Kelam sudah bisa membunuh sejak malam 1, dan Penjaga Pintu sudah bisa menjaga.</span></span></button></li></ul></div>`,
+    `<p class="tally"><b class="count">${deck.length} dari ${d.size} karakter</b><span><span class="terang">${deck.length - evil} Terang</span>, <span class="gelap">${evil} Gelap</span></span></p>
+      ${bad ? '' : deckWarnings(deck).map(w => `<p class="caution">${w}</p>`).join('')}${btn(bad || 'Pakai susunan ini', 'saveSetup', { off: !!bad })}`];
+  },
   me: () => ['Karakterku', `${roleCard(V.me.role)}${V.me.alive ? '' : `<p>Kamu sudah jadi arwah. ${V.me.ghostVote ? 'Suara terakhirmu belum dipakai.' : 'Suara terakhirmu sudah terpakai.'}</p>`}`],
   notes: () => ['Catatan', `${V.me.notes.length ? `<div class="head"><h2>Hanya kamu yang tahu</h2><ul class="rows">${V.me.notes.map(n => `<li><span class="stack"><span class="muted">Malam ${n.night}</span><span>${esc(n.text)}</span></span></li>`).join('')}</ul></div>` : ''}${chronicle() ? `<div class="head"><h2>Semua orang tahu</h2>${chronicle()}</div>` : ''}${V.me.notes.length || chronicle() ? '' : '<p class="muted">Belum ada catatan. Hasil tiap malam dan vote akan tersimpan di sini.</p>'}`],
   log: () => ['Catatan', `<ul class="rows">${[...V.log].reverse().map(l => `<li><span class="stack"><span class="muted">${l.day ? 'Hari' : 'Malam'} ${l.night}</span><span>${esc(l.text)}</span></span></li>`).join('') || '<li class="muted">Belum ada kejadian.</li>'}</ul>`],
   people: () => {
     const e = V.effects || {}, tags = id => [!P(id).alive && 'arwah', V.ghostVotes?.includes(id) && 'punya 1 suara', e.cursed === id && 'dikutuk', e.poisoned === id && `diracuni (${e.poisonBad ? 'gagal' : 'normal'})`, e.muted === id && 'dibungkam', e.slandered === id && 'difitnah', e.guard === id && 'dijaga', e.saksi === id && 'Saksi bangun malam nanti', !P(id).online && 'terputus'].filter(Boolean).join(', ');
     return ['Pemain', `<ul class="rows">${V.players.map(p => `<li><span class="stack"><b>${esc(p.name)}</b>${tags(p.id) ? `<span class="muted">${tags(p.id)}</span>` : ''}</span><span class="end">${ROLES[V.roles[p.id]].name}, ${team(V.roles[p.id])}</span></li>`).join('')}</ul>
-    <p class="muted">Kedok Sang Kelam: ${V.decoys.map(r => ROLES[r].name).join(' dan ')}.</p>
+    ${V.decoys.length ? `<p class="muted">Kedok Sang Kelam: ${V.decoys.map(r => ROLES[r].name).join(' dan ')}.</p>` : ''}
     ${ui.sure ? `<div class="panel warn"><h2>Akhiri game ini?</h2><p>Semua kembali ke ruang tunggu dan game ini hilang.</p>${btn('Akhiri game', 'lobby', { alt: true })}</div>` : '<div><button class="link danger" data-act="sure">Akhiri game</button></div>'}`];
   },
   roles: () => ['Semua karakter', ['terang', 'gelap'].map(t => `<div class="head"><h2 class="${t}">${t === 'terang' ? 'Terang' : 'Gelap'}</h2><ul class="rows">${Object.values(ROLES).filter(r => r.team === t).map(r => `<li><span class="stack"><b>${r.name}</b><span>${r.desc}</span><span class="muted">Bangun: ${r.wake.toLowerCase()}</span></span></li>`).join('')}</ul></div>`).join('') + '<p class="muted">Tidak semua karakter dipakai di tiap game.</p>'],
@@ -285,20 +308,52 @@ const sheets = {
     <p><b>Terang menang</b> kalau Sang Kelam mati.</p><p><b>Gelap menang</b> kalau jumlahnya lebih banyak dari Terang, atau pemain hidup tinggal 2.</p>
     <p class="muted">Satu orang menjadi narator dan tidak ikut bermain.</p>${btn('Lihat semua karakter', 'sheet', { alt: true, id: 'roles' })}`],
 };
+// Petunjuk untuk narator, hanya muncul di latihan.
+function tip() {
+  const s = V.step;
+  switch (V.phase) {
+    case 'lobby': return '';
+    case 'roles': return V.busy ? 'Pemain sedang membaca karakternya. Tunggu sampai semuanya siap.' : 'Semua sudah siap. Minta kota menutup mata, bacakan teks di bawah ini, lalu mulai malam.';
+    case 'night':
+      if (s.type === 'info') return 'Bacakan teksnya pelan-pelan. Beri mereka beberapa detik untuk membaca HP, lalu lanjut.';
+      if (s.type === 'ghosts') return V.busy ? 'Bacakan teksnya, lalu tunggu para arwah menunjuk.' : 'Semua arwah sudah menunjuk. Tutup pilihannya. Kalau seri, tidak ada yang kena.';
+      if (s.type === 'narrator') return 'Giliranmu memilih. Tunjuk siapa saja dari daftar ini; semuanya pasti Terang.';
+      return s.done ? 'Hasilnya sudah muncul di HP pemain itu. Jangan ucapkan apa pun, minta dia menutup mata, lalu lanjut.' : 'Bacakan teksnya, lalu tunggu. Jangan sebut nama pemainnya.';
+    case 'day': return 'Bangunkan kota dan bacakan teksnya. Jangan sebut karakter yang mati. Di game asli, beri waktu diskusi 3 sampai 5 menit.';
+    case 'vote': return V.busy ? 'Semua melihat suara yang masuk. Tunggu yang belum menunjuk.' : 'Semua sudah menunjuk. Mulai hitung mundur supaya ada kesempatan terakhir mengganti pilihan.';
+    case 'result': return V.result.revenge && !V.result.revenge.target ? 'Pendendam dieksekusi. Umumkan, lalu tunggu dia memilih siapa yang dibawa.' : 'Umumkan hasilnya tanpa menyebut karakter yang mati, lalu mulai malam berikutnya.';
+    case 'end': return 'Umumkan pemenangnya, lalu tunjukkan daftar karakter ini ke semua orang. Di game asli, daftar ini juga muncul di HP mereka.';
+  }
+}
+
+// ---------- Atur karakter sendiri ----------
+const chips = (action, now, min) => `<div class="chips">${Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map(k => `<button data-act="${action}" data-id="${k}" aria-pressed="${k === now}" ${k < min ? 'disabled' : ''}>${k}</button>`).join('')}</div>`;
+const least = () => (V.practice ? MIN_PLAYERS : Math.max(MIN_PLAYERS, V.players.length));
+const draftDeck = () => Object.keys(ROLES).map(r => r.repeat(ui.draft.c[r] || 0)).join('');
+function fill(level) { ui.draft.c = countRoles(SETUPS[level][ui.draft.size]); ui.draft.blood = BLOOD_MOON.includes(ui.draft.size); }
+function roleRow(r) {
+  const k = ui.draft.c[r] || 0, R = ROLES[r], lamp = `<span class="lamp ${k ? '' : 'off'}">${lampSvg}</span>`;
+  const text = `<span class="stack"><b>${R.name}${r === 'K' ? ' ×2' : ''}</b><span class="muted">${R.desc}</span></span>`;
+  if (MANY.includes(r)) return `<li class="role">${lamp}${text}<span class="step"><button data-act="role" data-id="${r}-" aria-label="Kurangi ${R.name}" ${k ? '' : 'disabled'}>−</button><b class="count" aria-live="polite">${k}</b><button data-act="role" data-id="${r}+" aria-label="Tambah ${R.name}">+</button></span></li>`;
+  if (r === 'X') return `<li class="role">${lamp}${text}<span class="muted">Wajib</span></li>`;
+  return `<li><button class="role" data-act="role" data-id="${r}" role="switch" aria-checked="${!!k}">${lamp}${text}</button></li>`;
+}
+
 function sheetHtml() {
   if (!ui.sheet) return '';
-  const [title, body] = sheets[ui.sheet]();
-  return `<div class="veil ${ui.fresh ? 'fresh' : ''}" data-act="close"><section class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><header><h2>${title}</h2><button class="link" data-act="close" data-key="close">Tutup</button></header><div class="body">${body}</div></section></div>`;
+  const [title, body, foot] = sheets[ui.sheet]();
+  return `<div class="veil ${ui.fresh ? 'fresh' : ''}" data-act="close"><section class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><header><h2>${title}</h2>${ui.sheet === 'exit' ? '' : '<button class="link" data-act="close" data-key="close">Tutup</button>'}</header><div class="body">${body}</div>${foot ? `<div class="bar">${foot}</div>` : ''}</section></div>`;
 }
 
 // ---------- Gambar ulang ----------
+const backBtn = t => `<button class="back" data-act="back"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8.5 1.5 2 8l6.5 6.5"/></svg>${t}</button>`;
 function render() {
   const act0 = document.activeElement, focus = act0?.dataset?.act ? [act0.dataset.act, act0.dataset.id || ''] : null;
   const scroll = $('.sheet')?.scrollTop || 0;
   let v;
   if (!sess) v = home();
   else if (!V) v = { body: head('Menyalakan lentera'), bare: true };
-  else if (V.phase === 'pending') v = { title: `Ruang ${V.code}`, nav: false, body: head('Menunggu izin narator', 'Minta narator mengizinkanmu masuk kembali.') };
+  else if (V.phase === 'pending') v = { title: `Ruang ${V.code}`, back: 'Keluar', nav: false, body: head('Menunggu izin narator', 'Minta narator mengizinkanmu masuk kembali.') };
   else v = V.host ? hostView() : playerView();
 
   const theme = V && ['day', 'vote', 'result'].includes(V.phase) ? 'day' : 'night';
@@ -308,8 +363,8 @@ function render() {
   const claims = (V?.host && V.claims || []).map(id => `<div class="panel warn"><h2>${nm(id)} ingin masuk kembali</h2><p class="muted">Pastikan memang dia orangnya. HP lamanya akan terputus.</p>${btn('Izinkan', 'claimYes', { id })}${btn('Tolak', 'claimNo', { id, alt: true })}</div>`).join('');
   const nav = v.bare || v.nav === false ? '' : `<nav class="nav">${(V.host ? [['people', 'Pemain'], ['log', 'Catatan'], ['roles', 'Karakter']] : [['me', 'Kartuku'], ['notes', 'Catatan'], ['roles', 'Karakter']]).map(([k, t]) => `<button data-act="sheet" data-id="${k}">${t}</button>`).join('')}</nav>`;
   app.innerHTML = `<div class="screen" ${ui.sheet ? 'inert' : ''}>
-    ${v.bare ? '' : `<div class="top"><b>${v.title}</b><span>${online ? (V.host ? `Narator, ${V.code}` : V.me ? nm(V.me.id) : '') : 'Menyambung ulang'}</span></div>`}
-    <main class="main ${v.cls || ''}">${claims}${v.body}</main>
+    ${v.bare ? '' : `<div class="top">${V?.practice && !v.back ? backBtn('Keluar') : v.back ? backBtn(v.back) : ''}<b>${v.title}</b><span>${online ? (V.practice ? 'Latihan' : V.host ? (V.phase === 'lobby' ? 'Narator' : `Narator, ${V.code}`) : V.me ? nm(V.me.id) : '') : 'Menyambung ulang'}</span></div>`}
+    <main class="main ${v.cls || ''}">${claims}${V?.practice && tip() ? `<p class="tip"><b>Petunjuk.</b> ${tip()}</p>` : ''}${v.body}</main>
     ${v.foot || nav ? `<div class="foot">${v.foot || ''}${nav}</div>` : ''}</div>${sheetHtml()}`;
 
   if ($('.sheet')) $('.sheet').scrollTop = scroll;
@@ -334,6 +389,37 @@ const on = {
     render();
   },
   create: async () => enter(await post('/api/create')),
+  practice: async () => enter(await post('/api/create', { practice: true })),
+  bots: id => act('bots', { n: Number(id) }),
+  // Narator menutup ruang (ditanya dulu kalau ada isinya). Pemain cukup keluar.
+  back: () => {
+    if (V.phase === 'pending') return gone('Kamu sudah keluar dari ruang.');
+    if (!V.host) return act('leave');
+    if (V.players.length) return on.sheet('exit');
+    return act('close');
+  },
+  shut: () => act('close'),
+  setup: () => {
+    const size = Math.max(V.custom?.size || 0, least(), V.custom ? 0 : V.players.length || 8);
+    ui.draft = { size, c: {}, blood: false };
+    if (V.custom) { ui.draft.c = countRoles(V.custom.deck); ui.draft.blood = V.custom.bloodMoon; } else fill(V.level === 'menengah' ? 'menengah' : 'rendah');
+    on.sheet('setup');
+  },
+  size: id => {
+    // Selama masih persis contoh, susunannya ikut jumlah pemain. Kalau sudah diubah, dibiarkan.
+    const sorted = d => [...d].sort().join(''), same = ['rendah', 'menengah'].find(l => sorted(SETUPS[l][ui.draft.size]) === sorted(draftDeck()));
+    ui.draft.size = Number(id);
+    if (same) fill(same);
+    render();
+  },
+  fill: id => { fill(id); render(); },
+  blood: () => { ui.draft.blood = !ui.draft.blood; render(); },
+  role: id => {
+    const c = ui.draft.c, k = id[0];
+    c[k] = id[1] ? Math.max(0, (c[k] || 0) + (id[1] === '+' ? 1 : -1)) : c[k] ? 0 : k === 'K' ? 2 : 1;
+    render();
+  },
+  saveSetup: async () => { const d = ui.draft; await act('custom', { size: d.size, deck: draftDeck(), bloodMoon: d.blood }); ui.sheet = null; render(); },
   share: async () => {
     const url = roomUrl();
     try { if (navigator.share) await navigator.share({ title: 'Lentera Padam', text: `Masuk ke ruang ${V.code}`, url }); else { await navigator.clipboard.writeText(url); toast('Tautan disalin.'); } }
@@ -341,7 +427,6 @@ const on = {
   },
   level: id => act('level', { level: id }),
   kick: id => act('kick', { id }),
-  leave: () => act('leave'),
   pick: () => act('pick', { ids: ui.sel }),
   curse: id => act('curse', { id }),
   vote: id => act('vote', { id: V.vote.picks[V.me.id] === id ? null : id }),
@@ -350,7 +435,7 @@ const on = {
   claimYes: id => act('claim', { id, ok: true }),
   claimNo: id => act('claim', { id, ok: false }),
 };
-const LOCAL = new Set(['sheet', 'close', 'reveal', 'assist', 'sure', 'sel', 'share']); // tidak menghubungi server
+const LOCAL = new Set(['sheet', 'close', 'reveal', 'assist', 'sure', 'sel', 'share', 'setup', 'size', 'fill', 'blood', 'role']); // tidak menghubungi server
 app.addEventListener('click', e => {
   awake();
   const el = e.target.closest('[data-act]');

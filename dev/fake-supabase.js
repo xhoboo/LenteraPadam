@@ -51,6 +51,7 @@ export async function fakeSupabase({ delay = 0, port = 0 } = {}) {
     if (url.pathname === '/rest/v1/lentera_rooms') {
       const code = url.searchParams.get('code')?.slice(3), row = rows.get(code), v = url.searchParams.get('version');
       if (req.method === 'GET') return send(200, row ? [row] : []);
+      if (req.method === 'DELETE') { rows.delete(code); seen.delete(code); return send(204); }
       if (!row || v !== 'eq.' + row.version) { stats.conflicts++; return send(200, []); }
       rows.set(code, { data: body.data, version: body.version });
       return send(200, [{ version: body.version }]);

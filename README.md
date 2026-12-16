@@ -52,17 +52,17 @@ Butuh Node 20 ke atas. Tidak ada yang perlu di-install, dan Supabase tidak diper
 
 Buka http://localhost:3000. Alamat untuk HP di Wi-Fi yang sama muncul di terminal. Kalau HP tidak bisa membuka, port 3000 perlu diizinkan di Windows Firewall.
 
-Mencoba sendirian: buat ruang di satu tab, lalu buka `http://localhost:3000/?k=KODE&baru` di tab lain untuk tiap pemain (minimal 5). Cara `&baru` juga berlaku di versi online.
+Mencoba sendirian: tekan **Latihan jadi narator** di halaman awal. Semua pemainnya bot. Untuk mencoba dari sisi pemain, buat ruang di satu tab, lalu buka `http://localhost:3000/?k=KODE&baru` di tab lain untuk tiap pemain (minimal 5). Cara `&baru` juga berlaku di versi online.
 
 ## Cara pakai
 
 1. Narator menekan **Buat ruang sebagai narator**, lalu membagikan kode 4 huruf.
 2. Pemain memasukkan kode dan nama.
-3. Narator memilih level, lalu **Bagikan karakter**.
+3. Narator memilih level, atau **Atur sendiri** untuk menentukan jumlah pemain dan karakternya. Lalu **Bagikan karakter**.
 4. Narator membaca teks di layarnya dan menekan **Lanjut**. Web menghitung semua hasilnya.
 
 Kalau HP pemain terputus, buka lagi tautannya. Kalau ganti HP, masuk dengan nama yang sama dan narator mengizinkan.
-Kalau pemain tidak bisa memakai HP, narator bisa memilihkan untuknya. Ruang dihapus setelah 12 jam tidak dipakai.
+Kalau pemain tidak bisa memakai HP, narator bisa memilihkan untuknya. Ruang dihapus saat narator menekan **Kembali** di ruang tunggu, atau setelah 12 jam tidak dipakai.
 
 ## Isi folder
 
@@ -73,6 +73,7 @@ Kalau pemain tidak bisa memakai HP, narator bisa memilihkan untuknya. Ruang diha
 | `public/live.js` | Sambungan ke Supabase Realtime |
 | `lib/engine.js` | Aturan game |
 | `lib/rooms.js` | Hak akses, dan apa yang boleh dilihat tiap orang |
+| `lib/bots.js` | Pemain bot untuk latihan narator |
 | `lib/api.js` | Menangani permintaan dari HP, termasuk yang datang bersamaan |
 | `lib/store-*.js` | Penyimpanan: Supabase, atau memori untuk mode lokal |
 | `api/` | Pintu masuk di Vercel |
