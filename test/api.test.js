@@ -53,9 +53,12 @@ test('tanpa token tidak ada yang bisa melihat atau mengubah ruang', async () => 
   assert.equal((await call('entah', {}, p.host)).status, 404);
   assert.equal((await p.act(p.tokens[0], 'deal')).status, 400);
   await p.act(p.host, 'deal');
-  const text = JSON.stringify(await p.state(p.tokens[0]));
-  assert(!text.includes(p.host) && p.tokens.every(t => !text.includes(t)), 'token bocor');
-  assert(!/"(roles|decoys|log)":/.test(text), 'rahasia bocor');
+  for (const token of p.tokens) {
+    const res = await p.state(token), text = JSON.stringify(res);
+    assert(!text.includes(p.host) && p.tokens.every(t => !text.includes(t)), 'token bocor');
+    assert(!/"(roles|log|effects)":/.test(text), 'rahasia bocor');
+    assert.equal(text.includes('"decoys":'), res.view.me.role === 'X', 'kedok hanya untuk Sang Kelam');
+  }
 });
 
 test('kunci rahasia Supabase tidak pernah ikut terkirim', async () => {
