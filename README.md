@@ -1,6 +1,6 @@
 # Lentera Padam
 
-Web untuk memainkan Lentera Padam: 5 sampai 12 pemain, 1 narator manusia. Diskusi dilakukan di luar web (telepon grup, Discord, atau tatap muka).
+Web untuk memainkan Lentera Padam: 5 sampai 12 pemain, 1 narator manusia. Dimainkan tatap muka: web memandu narator dan menampilkan teks di HP pemain, sedangkan debat dan vote dilakukan langsung.
 
 | Layanan | Tugasnya |
 |---|---|
@@ -52,17 +52,20 @@ Butuh Node 20 ke atas. Tidak ada yang perlu di-install, dan Supabase tidak diper
 
 Buka http://localhost:3000. Alamat untuk HP di Wi-Fi yang sama muncul di terminal. Kalau HP tidak bisa membuka, port 3000 perlu diizinkan di Windows Firewall.
 
-Mencoba sendirian: tekan **Latihan jadi narator** di halaman awal. Semua pemainnya bot. Untuk mencoba dari sisi pemain, buat ruang di satu tab, lalu buka `http://localhost:3000/?k=KODE&baru` di tab lain untuk tiap pemain (minimal 5). Cara `&baru` juga berlaku di versi online.
+Mencoba sendirian: di halaman awal, pilih latihan **Jadi pemain** atau **Jadi narator**. Peran lainnya diisi bot. Untuk mencoba ruang sungguhan, buat ruang di satu tab, lalu buka `http://localhost:3000/?k=KODE&baru` di tab lain untuk tiap pemain (minimal 5). Cara `&baru` juga berlaku di versi online.
 
 ## Cara pakai
 
 1. Narator menekan **Buat ruang sebagai narator**, lalu membagikan kode 4 huruf.
-2. Pemain memasukkan kode dan nama.
+2. Pemain memasukkan kode dan nama, membaca daftar karakter, lalu menekan **Siap**.
 3. Narator memilih level, atau **Atur sendiri** untuk menentukan jumlah pemain dan karakternya. Lalu **Bagikan karakter**.
-4. Narator membaca teks di layarnya dan menekan **Lanjut**. Web menghitung semua hasilnya.
+4. Malam: narator memanggil karakter yang tampil di layarnya dan mengklik orang yang ditunjuk pemain itu. Jawabannya muncul di HP pemain.
+5. Siang: semua HP menampilkan siapa yang mati dan kubunya. Setelah debat, narator membuka vote, menghitung, lalu mengklik siapa yang mati.
+
+Pemain tidak menekan apa pun selama permainan, kecuali arwah yang memilih kutukan. Kalau ada yang lupa karakternya, narator membuka **Pemain**, lalu mengklik namanya.
 
 Kalau HP pemain terputus, buka lagi tautannya. Kalau ganti HP, masuk dengan nama yang sama dan narator mengizinkan.
-Kalau pemain tidak bisa memakai HP, narator bisa memilihkan untuknya. Ruang dihapus saat narator menekan **Kembali** di ruang tunggu, atau setelah 12 jam tidak dipakai.
+Ruang dihapus saat narator menekan **Kembali** di ruang tunggu, atau setelah 12 jam tidak dipakai.
 
 ## Isi folder
 
@@ -73,7 +76,7 @@ Kalau pemain tidak bisa memakai HP, narator bisa memilihkan untuknya. Ruang diha
 | `public/live.js` | Sambungan ke Supabase Realtime |
 | `lib/engine.js` | Aturan game |
 | `lib/rooms.js` | Hak akses, dan apa yang boleh dilihat tiap orang |
-| `lib/bots.js` | Pemain bot untuk latihan narator |
+| `lib/bots.js` | Bot untuk latihan narator dan latihan pemain |
 | `lib/api.js` | Menangani permintaan dari HP, termasuk yang datang bersamaan |
 | `lib/store-*.js` | Penyimpanan: Supabase, atau memori untuk mode lokal |
 | `api/` | Pintu masuk di Vercel |

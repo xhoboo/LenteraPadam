@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine.js';
-import { SETUPS, isEvil } from '../public/roles.js';
+import { ROLES, SETUPS, isEvil } from '../public/roles.js';
 
 // Id pemain sama dengan huruf karakternya: D, P, X. Karakter ganda: W1, W2, K1, K2.
 function make(deck) {
@@ -17,13 +17,12 @@ const good = () => 0.9, bad = () => 0.1; // hasil koin racun
 function play(g, c = {}, rnd) {
   const s = g.step;
   if (s.type === 'ghosts') Object.entries(c.arwah || {}).forEach(([a, t]) => E.ghostPick(g, a, t));
-  else if (s.type !== 'info' && !s.done) E.pick(g, s.actors[0], c[s.k] || s.targets.slice(0, s.count), rnd);
+  else if (['pick', 'narrator'].includes(s.type) && !s.done) E.pick(g, s.actors[0], c[s.k] || s.targets.slice(0, s.count), rnd);
   E.advance(g);
 }
 function night(g, c, rnd) { E.startNight(g); for (let i = 0; g.phase === 'night'; i++) { assert(i < 30); play(g, c, rnd); } }
 function nightTo(g, k, c, rnd) { E.startNight(g); for (let i = 0; g.step.k !== k; i++) { assert(i < 30); play(g, c, rnd); } }
-function vote(g, picks = {}) { E.openVote(g); Object.entries(picks).forEach(([a, t]) => E.castVote(g, a, t)); E.closeVote(g); }
-const allFor = (voters, t) => Object.fromEntries(voters.map(v => [v, t]));
+const vote = (g, dead = null) => { E.openVote(g); E.execute(g, dead); };
 
 test('setup cocok dengan jumlah pemain dan selalu punya 2 kedok', () => {
   const evil = { 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 4 };
@@ -62,7 +61,7 @@ test('Juru Telisik kebal racun', () => {
 
 test('Pandai Besi kebal, kecuali saat dikutuk', () => {
   let g = make('DPTCBLXMU'); night(g); vote(g); night(g, { P: ['D'], X: ['B'] }); assert.equal(g.announce.dead, null);
-  g = make('DPTCBLXMU'); night(g, { M: ['U'] }); vote(g, allFor(['D', 'P', 'T', 'B', 'L'], 'C')); assert.equal(g.result.executed, 'C');
+  g = make('DPTCBLXMU'); night(g, { M: ['U'] }); vote(g, 'C'); assert.equal(g.result.executed, 'C');
   night(g, { arwah: { C: 'B' }, M: ['U'], P: ['D'], X: ['B'] }); assert.equal(g.announce.dead, 'B');
 });
 
@@ -87,51 +86,72 @@ test('Saksi bangun semalam setelah mati dan bisa diracuni', () => {
 });
 
 test('Saksi yang dieksekusi tidak punya kekuatan', () => {
-  const g = make('DPTSWXR'); night(g); vote(g, allFor(['D', 'P', 'T', 'W1'], 'S')); assert.equal(g.result.executed, 'S');
+  const g = make('DPTSWXR'); night(g); vote(g, 'S'); assert.equal(g.result.executed, 'S');
   night(g, { R: ['W1'], P: ['D'], X: ['W1'] }); assert.equal(g.announce.saksi, null);
 });
 
-test('kutukan arwah: Sang Kelam kebal, yang lain dilewati', () => {
-  const start = () => { const g = make('DPTSWXR'); night(g); vote(g, allFor(['D', 'P', 'T', 'S'], 'W1')); return g; };
+test('kutukan arwah: Sang Kelam kebal, yang lain tetap dipanggil tanpa kekuatan', () => {
+  const start = () => { const g = make('DPTSWXR'); night(g); vote(g, 'W1'); return g; };
   let g = start(); nightTo(g, 'X', { arwah: { W1: 'X' }, R: ['D'], P: ['D'] });
   assert.equal(g.cursed, 'X'); E.pick(g, 'X', ['T']); assert.equal(g.victim, 'T');
-  g = start(); E.startNight(g); play(g, { arwah: { W1: 'R' } }); assert.equal(g.step.k, 'P');
+  g = start(); E.startNight(g); play(g, { arwah: { W1: 'R' } });
+  assert.equal(g.step.k, 'R'); assert.equal(g.step.why, 'kutuk'); assert.throws(() => E.pick(g, 'R', ['D']));
+  E.advance(g); assert.equal(g.step.k, 'P'); assert.equal(g.poisoned, null);
 });
 
-test('korban malam itu tidak bangun lagi', () => {
-  const g = make('DPTSWXR'); night(g); vote(g);
-  nightTo(g, 'X', { R: ['W1'], P: ['T'] }); E.pick(g, 'X', ['D']); E.advance(g);
-  assert.equal(g.phase, 'day'); assert.equal(g.p.D.alive, false);
+test('karakter yang mati atau baru jadi korban tetap dipanggil', () => {
+  const g = make('DPTSWXR'); night(g); vote(g, 'P');
+  const seen = []; E.startNight(g);
+  while (g.phase === 'night') { seen.push(g.step.k + (g.step.why ? ':' + g.step.why : '')); play(g, { R: ['W1'], X: ['D'] }); }
+  assert.deepEqual(seen, ['arwah', 'R', 'P:mati', 'X', 'D:korban']);
+  assert.equal(g.announce.dead, 'D');
 });
 
-test('vote: seri, dan suara fitnah ikut dihitung', () => {
-  const g = make('DPTJCKKWXRF'); night(g, { F: ['D'] }); vote(g, { ...allFor(['P', 'T', 'J', 'C', 'K1'], 'D'), ...allFor(['D', 'K2', 'W1', 'X', 'R', 'F'], 'P') });
-  if (g.p.P.alive && g.p.D.alive) { assert.equal(g.result.totals.D, 6); assert.equal(g.result.reason, 'seri'); }
+test('tombol terakhir malam dikenali', () => {
+  const g = make('DPTSWXR'); E.startNight(g);
+  const last = []; while (g.phase === 'night') { last.push(!E.hasNext(g)); play(g); }
+  assert.deepEqual(last, [false, false, false, true]);
 });
 
-test('Lurah dihitung 2, yang dibungkam tidak bisa vote, yang diam dianggap Lewati', () => {
-  const g = make('DPTCBLXMU'); night(g, { M: ['D'] });
-  E.openVote(g); assert.throws(() => E.castVote(g, 'D', 'X'));
-  E.castVote(g, 'L', 'X'); E.closeVote(g);
-  assert.equal(g.result.totals.X, 2); assert.equal(g.result.skip, 7); assert.equal(g.result.executed, null);
+test('kubu yang mati dibuka, siang maupun malam', () => {
+  const g = make('DPTSWXR'); night(g); vote(g, 'R');
+  assert.deepEqual(g.result, { executed: 'R', team: 'gelap', revenge: null });
+  night(g, { P: ['D'], X: ['W1'] }); assert.equal(g.announce.team, 'terang');
+  vote(g); assert.equal(g.result.executed, null); assert.equal(g.result.team, null);
 });
 
-test('suara arwah hanya sekali', () => {
-  const g = make('DPTCJSWXRU'); night(g); vote(g, allFor(['D', 'P', 'T', 'C', 'J', 'S'], 'W1'));
-  night(g, { R: ['T'], P: ['D'], X: ['D'] }); E.openVote(g);
-  assert.throws(() => E.castVote(g, 'W1', 'skip'));
-  E.castVote(g, 'W1', 'R'); E.closeVote(g); assert.equal(g.p.W1.ghostVote, false);
-  night(g, { R: ['T'], P: ['T'], X: ['T'] }); E.openVote(g); assert.throws(() => E.castVote(g, 'W1', 'R'));
+test('vote: hanya yang hidup bisa dipilih, dan hanya saat vote dibuka', () => {
+  const g = make('DPTSWXR'); night(g); assert.throws(() => E.execute(g, 'D')); vote(g, 'W1');
+  night(g, { P: ['D'], X: ['T'] }); E.openVote(g); assert.throws(() => E.execute(g, 'W1')); assert.throws(() => E.execute(g, undefined)); E.execute(g, 'S');
 });
 
-test('Pendendam membawa Sang Kelam berarti Terang menang', () => {
-  const g = make('DPTSXV'); night(g); vote(g, allFor(['D', 'P', 'T', 'S'], 'V'));
-  assert.throws(() => E.startNight(g)); E.revenge(g, 'V', 'X'); assert.equal(g.winner, 'terang');
+test('suara arwah hanya sekali, dan masih bisa dibatalkan sebelum vote ditutup', () => {
+  const g = make('DPTCJSWXRU'); night(g); vote(g, 'W1');
+  night(g, { R: ['T'], P: ['D'], X: ['S'] }); E.openVote(g);
+  assert.deepEqual(g.vote.ghosts, ['S', 'W1']); assert.throws(() => E.spendGhostVote(g, 'D'));
+  E.spendGhostVote(g, 'S'); E.spendGhostVote(g, 'S'); E.spendGhostVote(g, 'W1'); E.execute(g, null);
+  assert.equal(g.p.W1.ghostVote, false); assert.equal(g.p.S.ghostVote, true);
+  night(g, { R: ['T'], P: ['T'], X: ['T'], S: ['X', 'R'] }); E.openVote(g); assert.deepEqual(g.vote.ghosts, ['S']);
+});
+
+test('daftar karakter untuk pemain memuat kedok tanpa menandainya', () => {
+  for (let i = 0; i < 50; i++) {
+    const g = make('DPTSWXR'), r = E.roster(g);
+    assert.equal(r.length, 9); assert(g.decoys.every(d => r.includes(d)));
+    assert.deepEqual(r, [...r].sort((a, b) => Object.keys(ROLES).indexOf(a) - Object.keys(ROLES).indexOf(b)));
+  }
+});
+
+test('Pendendam membawa 1 orang, kecuali sedang dikutuk', () => {
+  let g = make('DPTSXV'); night(g); vote(g, 'V');
+  assert.throws(() => E.startNight(g)); E.revenge(g, 'X'); assert.equal(g.winner, 'terang'); assert.equal(g.result.revenge.team, 'gelap');
+  g = make('DPTCJSWXRV'); night(g); vote(g, 'W1'); night(g, { arwah: { W1: 'V' }, R: ['T'], P: ['D'], X: ['D'] }); vote(g, 'V');
+  assert.equal(g.result.revenge, null);
 });
 
 test('syarat menang', () => {
-  let g = make('DPTSXV'); night(g); vote(g, allFor(['D', 'P', 'T', 'S'], 'X')); assert.equal(g.winner, 'terang');
-  g = make('DPCSX'); night(g, { X: ['C'], P: ['D'] }); vote(g, allFor(['D', 'P', 'X'], 'S')); assert.equal(g.winner, null);
+  let g = make('DPTSXV'); night(g); vote(g, 'X'); assert.equal(g.winner, 'terang');
+  g = make('DPCSX'); night(g, { X: ['C'], P: ['D'] }); vote(g, 'S'); assert.equal(g.winner, null);
   night(g, { P: ['X'], X: ['D'] }); assert.equal(g.winner, 'gelap'); // tinggal 2 pemain
 });
 
@@ -145,11 +165,11 @@ test('4.000 game acak selalu selesai tanpa macet', () => {
       else if (g.phase === 'night') {
         const s = g.step;
         if (s.type === 'ghosts') s.actors.forEach(a => E.ghostPick(g, a, any(s.targets)));
-        else if (s.type !== 'info') E.pick(g, s.actors[0], [...s.targets].sort(() => Math.random() - 0.5).slice(0, s.count));
+        else if (['pick', 'narrator'].includes(s.type)) E.pick(g, s.actors[0], [...s.targets].sort(() => Math.random() - 0.5).slice(0, s.count));
         E.advance(g);
       } else if (g.phase === 'day') E.openVote(g);
-      else if (g.phase === 'vote') { g.ids.filter(x => E.canVote(g, x)).forEach(x => E.castVote(g, x, any(E.living(g)))); E.closeVote(g); }
-      else if (g.result.revenge && !g.result.revenge.target) E.revenge(g, g.result.revenge.by, any(E.living(g)));
+      else if (g.phase === 'vote') { g.vote.ghosts.forEach(x => Math.random() < 0.3 && E.spendGhostVote(g, x)); E.execute(g, Math.random() < 0.2 ? null : any(E.living(g))); }
+      else if (g.result.revenge && !g.result.revenge.target) E.revenge(g, any(E.living(g)));
       else E.startNight(g);
     }
     wins[g.winner]++;
