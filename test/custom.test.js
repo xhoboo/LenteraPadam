@@ -4,7 +4,7 @@ import { handle } from '../lib/api.js';
 import { memoryStore } from '../lib/store-memory.js';
 import { supabaseStore } from '../lib/store-supabase.js';
 import { createRoom, joinRoom, act, viewFor } from '../lib/rooms.js';
-import { ROLES, SETUPS, MANY, isEvil, deckError, deckWarnings, fillRest } from '../public/roles.js';
+import { ROLES, MANY, isEvil, deckError, deckWarnings, fillRest, randomSetup, terangChance } from '../public/roles.js';
 import { fakeSupabase, SECRET, PUBLIC } from '../dev/fake-supabase.js';
 
 const any = a => a[Math.floor(Math.random() * a.length)];
@@ -41,11 +41,19 @@ function playOut(room) {
   }
 }
 
-test('susunan bawaan lolos pemeriksaan dan tidak memunculkan peringatan jumlah Gelap', () => {
-  for (const level of Object.values(SETUPS)) for (const [n, d] of Object.entries(level)) {
-    assert.equal(deckError(d, +n), '');
-    assert(!deckWarnings(d).some(w => w.startsWith('Gelap')), d);
+test('susunan acak lolos pemeriksaan dan tidak memunculkan peringatan', () => {
+  for (const level of ['rendah', 'menengah']) for (let n = 4; n <= 20; n++) for (let i = 0; i < 10; i++) {
+    const { deck, bloodMoon } = randomSetup(n, level);
+    assert.equal(deckError(deck, n), '');
+    assert.deepEqual(deckWarnings(deck, bloodMoon), [], deck);
   }
+});
+
+test('perkiraan peluang: Gelap lebih banyak menurunkan peluang Terang, ada peringatan kalau berat sebelah', () => {
+  assert(terangChance('DPTCWWWXAA') < terangChance('DPTCWWWWXA'));
+  assert(terangChance('DPTCWWXA', true) < terangChance('DPTCWWXA', false));
+  assert(deckWarnings('DWWWWWWXAAAAA').some(w => w.includes('Gelap bisa terlalu kuat')));
+  assert(deckWarnings('DPTCBLKKSJWXA').some(w => w.includes('Terang bisa terlalu kuat')));
 });
 
 test('susunan yang salah ditolak', () => {

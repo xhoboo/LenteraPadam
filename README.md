@@ -73,7 +73,7 @@ Ruang dihapus saat narator menekan **Kembali** di ruang tunggu, atau setelah 12 
 
 | File | Isi |
 |---|---|
-| `public/roles.js` | Karakter, susunan tiap jumlah pemain, teks narator |
+| `public/roles.js` | Karakter, pengacak susunan seimbang beserta bobot tiap karakter, teks narator |
 | `public/app.js`, `style.css` | Tampilan |
 | `public/live.js` | Sambungan ke Supabase Realtime |
 | `lib/engine.js` | Aturan game |

@@ -1,17 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine.js';
-import { ROLES, SETUPS, isEvil } from '../public/roles.js';
+import { ROLES, POOLS, FAIR, TESTED_MAX, isEvil, deckError, gelapRange, randomSetup, terangChance } from '../public/roles.js';
+import { TESTED } from '../public/tested.js';
 
 // Id pemain sama dengan huruf karakternya: D, P, X. Karakter ganda: W1, W2, K1, K2.
-function make(deck) {
+// Malam Merah mengikuti ukuran seperti aturan lama, supaya tes skenario tetap sama.
+function make(deck, red = [5, 8, 11, 13, 16, 19].includes(deck.length)) {
   const seen = {};
   const players = [...deck].map(r => {
     seen[r] = (seen[r] || 0) + 1;
     const id = 'WK'.includes(r) ? r + seen[r] : r;
     return { id, name: id };
   });
-  return E.newGame(players, 'menengah', Math.random, deck);
+  return E.newGame(players, 'menengah', Math.random, deck, red);
 }
 const good = () => 0.9, bad = () => 0.1; // hasil koin racun
 function play(g, c = {}, rnd) {
@@ -24,15 +26,62 @@ function night(g, c, rnd) { E.startNight(g); for (let i = 0; g.phase === 'night'
 function nightTo(g, k, c, rnd) { E.startNight(g); for (let i = 0; g.step.k !== k; i++) { assert(i < 30); play(g, c, rnd); } }
 const vote = (g, dead = null) => { E.openVote(g); E.execute(g, dead); };
 
-test('setup cocok dengan jumlah pemain dan selalu punya 2 kedok', () => {
-  const evil = { 4: 1, 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 4, 13: 4, 14: 5, 15: 5, 16: 5, 17: 6, 18: 6, 19: 6, 20: 7 };
-  for (const lv of ['rendah', 'menengah']) for (let n = 4; n <= 20; n++) {
-    const s = SETUPS[lv][n];
-    assert.equal(s.length, n);
-    assert.equal([...s].filter(isEvil).length, evil[n]);
-    const g = E.newGame([...s].map((_, i) => ({ id: 'p' + i, name: 'p' + i })), lv);
+const people = n => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'p' + i }));
+const LEVELS = ['rendah', 'menengah'];
+
+test('susunan acak: jumlah pas, Gelap dalam rentang, karakter dari levelnya, seimbang, 2 kedok', () => {
+  for (const lv of LEVELS) for (let n = 4; n <= 20; n++) for (let i = 0; i < 40; i++) {
+    const { deck, bloodMoon } = randomSetup(n, lv), p = terangChance(deck, bloodMoon);
+    assert.equal(deckError(deck, n), '', deck);
+    assert(gelapRange(n).includes([...deck].filter(isEvil).length), deck);
+    assert([...deck].every(r => (POOLS[lv].terang + POOLS[lv].gelap).includes(r)), `${lv} ${deck}`);
+    assert(p >= FAIR[0] && p <= FAIR[1], `${lv} ${n} ${deck} ${p}`);
+    // Untuk 4 sampai 8 pemain, ini sudah dipastikan saat tested.js dibuat dari simulasi.
+    if (bloodMoon && n > TESTED_MAX) assert(terangChance(deck, false) > FAIR[1], 'Malam Merah hanya kalau tanpanya Terang terlalu kuat');
+    const g = E.newGame(people(n), lv), roles = g.ids.map(id => g.p[id].role);
+    assert.equal(roles.length, n);
     assert.equal(g.decoys.length, 2);
-    assert(g.decoys.every(r => !s.includes(r) && !isEvil(r)));
+    assert(g.decoys.every(r => POOLS[lv].terang.includes(r) && !'KW'.includes(r) && !roles.includes(r)), `${lv} ${g.decoys}`);
+  }
+});
+
+test('kedok dan susunan berganti-ganti, termasuk di ukuran yang dulu kedoknya selalu sama', () => {
+  for (const lv of LEVELS) for (const n of [8, 10, 13, 16, 20]) {
+    const pairs = new Set(), decks = new Set();
+    for (let i = 0; i < 150; i++) {
+      const g = E.newGame(people(n), lv), deck = g.ids.map(id => g.p[id].role).sort().join('');
+      pairs.add([...g.decoys].sort().join('')); decks.add(deck);
+    }
+    assert(pairs.size >= 4, `${lv} ${n}: kedok cuma ${[...pairs]}`);
+    assert(decks.size >= 8, `${lv} ${n}: susunan cuma ${decks.size} macam`);
+  }
+  // Jumlah Gelap ikut berubah, setidaknya di sebagian besar ukuran.
+  for (const lv of LEVELS) {
+    const varies = [];
+    for (let n = 5; n <= 20; n++) if (new Set(Array.from({ length: 60 }, () => [...randomSetup(n, lv).deck].filter(isEvil).length)).size > 1) varies.push(n);
+    assert(varies.length >= 8, `${lv}: jumlah Gelap hanya berubah di ${varies}`);
+  }
+});
+
+test('4 sampai 8 pemain: hanya susunan yang sudah diuji satu per satu', () => {
+  const list = new Map(TESTED.split(' ').map(x => { const [, d, red, p] = /^([A-Z]+)(!?)(\d+)$/.exec(x); return [d, { red: red === '!', p: Number(p) }]; }));
+  for (const [d, t] of list) {
+    assert(d.length >= 4 && d.length <= TESTED_MAX && deckError(d, d.length) === '', d);
+    assert(t.p >= 45 && t.p <= 55, d);
+    assert.equal(terangChance(d, t.red), t.p / 100);
+  }
+  for (const lv of LEVELS) for (let n = 4; n <= TESTED_MAX; n++) for (let i = 0; i < 50; i++) {
+    const { deck, bloodMoon } = randomSetup(n, lv), t = list.get(deck);
+    assert(t, `${lv} ${n}: ${deck} belum diuji`);
+    assert.equal(bloodMoon, t.red, deck);
+  }
+});
+
+test('karakter level menengah tidak keluar di level rendah', () => {
+  for (let i = 0; i < 300; i++) {
+    const g = E.newGame(people(4 + i % 17), 'rendah');
+    assert(!g.ids.some(id => 'SJRFYV'.includes(g.p[id].role)));
+    assert(!g.decoys.some(r => 'SJ'.includes(r)));
   }
 });
 

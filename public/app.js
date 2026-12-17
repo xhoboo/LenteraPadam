@@ -1,4 +1,4 @@
-import { ROLES, STEPS, SETUPS, BLOOD_MOON, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest } from './roles.js';
+import { ROLES, STEPS, POOLS, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest, usualGelap, randomSetup, terangChance } from './roles.js';
 import { listen } from './live.js';
 
 const $ = s => document.querySelector(s);
@@ -218,6 +218,12 @@ function home() {
     <div style="text-align:center"><button class="link" data-act="sheet" data-id="rules">Cara main</button></div>`, cls: 'home', bare: true };
 }
 const names = deck => Object.entries(countRoles(deck)).map(([r, k]) => ROLES[r].name + (k > 1 ? ` ×${k}` : '')).join(', ');
+// Yang bisa keluar di level acak, untuk ruang tunggu narator.
+function pool(level, n) {
+  const g = usualGelap(n, level), many = g.length > 1 ? `${g[0]} sampai ${g.at(-1)}` : `${g[0]}`, list = t => [...POOLS[level][t]].map(r => ROLES[r].name).join(', ');
+  return `<div class="panel"><h2>${n} pemain, biasanya ${many} Gelap</h2><p>Karakter, jumlah Gelap, dan Malam Merah diacak saat dibagikan, dengan peluang kedua kubu dibuat seimbang.</p>
+    <p class="muted">Terang bisa berisi: ${list('terang')}.</p><p class="muted">Gelap bisa berisi: ${list('gelap')}.</p></div>`;
+}
 const levels = all => `<div class="seg">${[['rendah', 'Rendah'], ['menengah', 'Menengah'], ...(all ? [['custom', 'Atur sendiri']] : [])].map(([l, t]) => `<button data-act="${l === 'custom' ? 'setup' : 'level'}" data-id="${l}" aria-pressed="${V.level === l}">${t}</button>`).join('')}</div>`;
 
 const SKIP = {
@@ -251,18 +257,18 @@ function hostView() {
   switch (V.phase) {
     case 'lobby': {
       const mine = V.level === 'custom' && V.custom, want = mine ? mine.size : MIN_PLAYERS, ok = mine ? n === want : n >= want;
-      const deck = mine ? mine.deck : SETUPS[V.level][n], red = mine ? mine.bloodMoon : BLOOD_MOON.includes(n), ready = V.players.filter(p => p.ready).length;
+      const ready = V.players.filter(p => p.ready).length;
       const about = mine ? `Kamu yang menentukan karakternya. Ruang ini untuk ${want} pemain.` : V.level === 'rendah' ? 'Semudah Werewolf. Cocok untuk yang baru pertama main.' : 'Ada racun, Saksi, dan lebih banyak tipuan.';
       const top = `<div class="head"><p class="muted">Kode ruang</p><p class="code">${V.code}</p><p class="url">${esc(roomUrl().replace(/^https?:\/\//, ''))}</p><div><button class="link" data-act="share">Bagikan tautan</button></div></div>
         ${n ? `<div class="head"><h2>${ready} dari ${n} pemain siap</h2>${everyone({ presence: true, pick: 'sel', on: ui.sel, sub: id => (P(id).ready ? 'siap' : 'belum') })}</div>${P(ui.sel[0]) ? btn(`Keluarkan ${nm(ui.sel[0])}`, 'kick', { alt: true, id: ui.sel[0] }) : ''}` : '<p class="muted">Belum ada pemain. Bagikan kodenya, dan lentera mereka akan menyala di sini.</p>'}`;
       return { title: 'Ruang tunggu', back: 'Kembali', nav: false,
         body: `${top}
         <div class="head"><h2>Karakter</h2>${levels(true)}<p class="muted">${about}</p></div>
-        ${deck ? `<div class="panel"><h2>${mine ? want : n} pemain${red ? ', Malam Merah' : ''}</h2><p>${names(deck)}</p>${mine ? '<div><button class="link" data-act="setup">Ubah susunan</button></div>' : ''}</div>` : ''}`,
+        ${mine ? `<div class="panel"><h2>${want} pemain${mine.bloodMoon ? ', Malam Merah' : ''}</h2><p>${names(mine.deck)}</p><div><button class="link" data-act="setup">Ubah susunan</button></div></div>` : POOLS[V.level] && n >= MIN_PLAYERS ? pool(V.level, n) : ''}`,
         foot: btn(ok ? 'Bagikan karakter' : `Butuh ${want - n} pemain lagi`, 'deal', { off: !ok }) };
     }
     case 'roles': return { title: 'Persiapan',
-      body: `${head('Karakter sudah dibagikan', 'Semua pemain sedang membaca layarnya. Mulai kalau semuanya sudah paham.')}${cast()}
+      body: `${head('Karakter sudah dibagikan', 'Semua pemain sedang membaca layarnya. Mulai kalau semuanya sudah paham.')}${V.bloodMoon ? card('Malam Merah', 'Sang Kelam sudah membunuh sejak malam 1, dan Penjaga Pintu sudah menjaga.') : ''}${cast()}
       <div><button class="link" data-act="redeal">Acak ulang karakter</button></div>`,
       foot: btn('Mulai malam pertama', 'night') };
     case 'night': {
@@ -342,11 +348,11 @@ const sheets = {
     const deck = draftDeck(), bad = deckError(deck, d.size), evil = [...deck].filter(isEvil).length;
     const group = t => `<div class="head"><h2 class="${t}">${t === 'terang' ? `Terang, ${deck.length - evil}` : `Gelap, ${evil}`}</h2><ul class="rows">${Object.keys(ROLES).filter(r => ROLES[r].team === t).map(roleRow).join('')}</ul></div>`;
     return ['Atur sendiri', `<div class="head"><h2>Jumlah pemain</h2>${chips('size', d.size, least())}</div>
-      <div class="head"><h2>Isi dengan contoh</h2><div class="pair">${btn('Rendah', 'fill', { alt: true, id: 'rendah' })}${btn('Menengah', 'fill', { alt: true, id: 'menengah' })}</div></div>
+      <div class="head"><h2>Isi acak yang seimbang</h2><div class="pair">${btn('Rendah', 'fill', { alt: true, id: 'rendah' })}${btn('Menengah', 'fill', { alt: true, id: 'menengah' })}</div></div>
       ${group('gelap')}${group('terang')}
       <div class="head"><h2>Malam Merah</h2><ul class="rows"><li><button class="role" data-act="blood" role="switch" aria-checked="${d.blood}"><span class="lamp ${d.blood ? '' : 'off'}">${lampSvg}</span><span class="stack"><b>${d.blood ? 'Menyala' : 'Mati'}</b><span class="muted">Sang Kelam sudah bisa membunuh sejak malam 1, dan Penjaga Pintu sudah bisa menjaga.</span></span></button></li></ul></div>`,
     `<p class="tally"><b class="count">${deck.length} dari ${d.size} karakter</b><span><span class="terang">${deck.length - evil} Terang</span>, <span class="gelap">${evil} Gelap</span></span></p>
-      ${bad ? '' : deckWarnings(deck).map(w => `<p class="caution">${w}</p>`).join('')}${rest(deck, d.size)}${btn(bad || 'Pakai susunan ini', 'saveSetup', { off: !!bad })}`];
+      ${bad ? '' : `<p class="muted">Perkiraan peluang Terang menang: ${Math.round(terangChance(deck, d.blood) * 100)}%</p>${deckWarnings(deck, d.blood).map(w => `<p class="caution">${w}</p>`).join('')}`}${rest(deck, d.size)}${btn(bad || 'Pakai susunan ini', 'saveSetup', { off: !!bad })}`];
   },
   log: () => ['Catatan', `<ul class="rows">${[...V.log].reverse().map(l => `<li><span class="stack"><span class="muted">${l.day ? 'Siang' : 'Malam'} ${l.night}</span><span>${esc(l.text)}</span></span></li>`).join('') || '<li class="muted">Belum ada kejadian.</li>'}</ul>`],
   people: () => {
@@ -367,7 +373,9 @@ const sheets = {
 const chips = (action, now, min) => `<div class="chips">${Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map(k => `<button data-act="${action}" data-id="${k}" aria-pressed="${k === now}" ${k < min ? 'disabled' : ''}>${k}</button>`).join('')}</div>`;
 const least = () => Math.max(MIN_PLAYERS, V.players.length);
 const draftDeck = () => Object.keys(ROLES).map(r => r.repeat(ui.draft.c[r] || 0)).join('');
-function fill(level) { ui.draft.c = countRoles(SETUPS[level][ui.draft.size]); ui.draft.blood = BLOOD_MOON.includes(ui.draft.size); }
+// Mengisi dengan susunan acak yang seimbang. Selama belum diubah, susunannya ikut diacak ulang saat jumlah pemain diganti.
+const drawn = () => draftDeck() + ui.draft.blood;
+function fill(level) { const s = randomSetup(ui.draft.size, level); ui.draft.c = countRoles(s.deck); ui.draft.blood = s.bloodMoon; ui.draft.from = level; ui.draft.made = drawn(); }
 // Tombol untuk mengisi kursi kosong dengan Antek dan Warga, lengkap dengan jumlahnya supaya narator tahu yang ditambahkan.
 function rest(deck, size) {
   const { antek, warga } = fillRest(deck, size);
@@ -458,8 +466,8 @@ const on = {
     on.sheet('setup');
   },
   size: id => {
-    // Selama masih persis contoh, susunannya ikut jumlah pemain. Kalau sudah diubah, dibiarkan.
-    const sorted = d => [...d].sort().join(''), same = ['rendah', 'menengah'].find(l => sorted(SETUPS[l][ui.draft.size]) === sorted(draftDeck()));
+    // Selama masih persis hasil acak, susunannya ikut jumlah pemain. Kalau sudah diubah, dibiarkan.
+    const same = ui.draft.made === drawn() && ui.draft.from;
     ui.draft.size = Number(id);
     if (same) fill(same);
     render();
