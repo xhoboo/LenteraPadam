@@ -1,4 +1,4 @@
-import { ROLES, STEPS, SETUPS, BLOOD_MOON, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings } from './roles.js';
+import { ROLES, STEPS, SETUPS, BLOOD_MOON, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest } from './roles.js';
 import { listen } from './live.js';
 
 const $ = s => document.querySelector(s);
@@ -191,7 +191,7 @@ const allRoles = () => `${['terang', 'gelap'].map(t => `<div class="head"><h2 cl
 function home() {
   return { body: `
     <div class="dock" aria-hidden="true">${[1, 1, 0, 1, 1].map(x => `<div class="lamp ${x ? '' : 'off'}">${lampSvg}</div>`).join('')}</div>
-    <div class="head"><h1>Lentera Padam</h1><p class="muted">Salah satu dari kalian sudah bukan orang yang kalian kenal. 5 sampai 12 pemain, 1 narator.</p></div>
+    <div class="head"><h1>Lentera Padam</h1><p class="muted">Salah satu dari kalian sudah bukan orang yang kalian kenal. ${MIN_PLAYERS} sampai ${MAX_PLAYERS} pemain, 1 narator.</p></div>
     <form data-form="join">
       <label class="field"><span>Kode ruang</span><input class="codein" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ui.code)}" required></label>
       <label class="field"><span>Namamu</span><input name="name" maxlength="12" autocomplete="off" value="${esc(ui.name)}" required></label>
@@ -329,7 +329,7 @@ const sheets = {
       ${group('gelap')}${group('terang')}
       <div class="head"><h2>Malam Merah</h2><ul class="rows"><li><button class="role" data-act="blood" role="switch" aria-checked="${d.blood}"><span class="lamp ${d.blood ? '' : 'off'}">${lampSvg}</span><span class="stack"><b>${d.blood ? 'Menyala' : 'Mati'}</b><span class="muted">Sang Kelam sudah bisa membunuh sejak malam 1, dan Penjaga Pintu sudah bisa menjaga.</span></span></button></li></ul></div>`,
     `<p class="tally"><b class="count">${deck.length} dari ${d.size} karakter</b><span><span class="terang">${deck.length - evil} Terang</span>, <span class="gelap">${evil} Gelap</span></span></p>
-      ${bad ? '' : deckWarnings(deck).map(w => `<p class="caution">${w}</p>`).join('')}${btn(bad || 'Pakai susunan ini', 'saveSetup', { off: !!bad })}`];
+      ${bad ? '' : deckWarnings(deck).map(w => `<p class="caution">${w}</p>`).join('')}${rest(deck, d.size)}${btn(bad || 'Pakai susunan ini', 'saveSetup', { off: !!bad })}`];
   },
   log: () => ['Catatan', `<ul class="rows">${[...V.log].reverse().map(l => `<li><span class="stack"><span class="muted">${l.day ? 'Siang' : 'Malam'} ${l.night}</span><span>${esc(l.text)}</span></span></li>`).join('') || '<li class="muted">Belum ada kejadian.</li>'}</ul>`],
   people: () => {
@@ -351,6 +351,12 @@ const chips = (action, now, min) => `<div class="chips">${Array.from({ length: M
 const least = () => Math.max(MIN_PLAYERS, V.players.length);
 const draftDeck = () => Object.keys(ROLES).map(r => r.repeat(ui.draft.c[r] || 0)).join('');
 function fill(level) { ui.draft.c = countRoles(SETUPS[level][ui.draft.size]); ui.draft.blood = BLOOD_MOON.includes(ui.draft.size); }
+// Tombol untuk mengisi kursi kosong dengan Antek dan Warga, lengkap dengan jumlahnya supaya narator tahu yang ditambahkan.
+function rest(deck, size) {
+  const { antek, warga } = fillRest(deck, size);
+  if (!antek && !warga) return '';
+  return btn(`Isi sisanya: ${[antek && `${antek} Antek`, warga && `${warga} Warga`].filter(Boolean).join(' dan ')}`, 'fillRest', { alt: true });
+}
 function roleRow(r) {
   const k = ui.draft.c[r] || 0, R = ROLES[r], lamp = `<span class="lamp ${k ? '' : 'off'}">${lampSvg}</span>`;
   const text = `<span class="stack"><b>${R.name}${r === 'K' ? ' ×2' : ''}</b><span class="muted">${R.desc}</span></span>`;
@@ -443,6 +449,7 @@ const on = {
   },
   fill: id => { fill(id); render(); },
   blood: () => { ui.draft.blood = !ui.draft.blood; render(); },
+  fillRest: () => { const c = ui.draft.c, { antek, warga } = fillRest(draftDeck(), ui.draft.size); c.A = (c.A || 0) + antek; c.W = (c.W || 0) + warga; render(); },
   role: id => {
     const c = ui.draft.c, k = id[0];
     c[k] = id[1] ? Math.max(0, (c[k] || 0) + (id[1] === '+' ? 1 : -1)) : c[k] ? 0 : k === 'K' ? 2 : 1;
@@ -466,7 +473,7 @@ const on = {
   claimNo: id => act('claim', { id, ok: false }),
 };
 if (!DEBUG) {
-const LOCAL = new Set(['sheet', 'close', 'who', 'sure', 'sel', 'share', 'setup', 'size', 'fill', 'blood', 'role']); // tidak menghubungi server
+const LOCAL = new Set(['sheet', 'close', 'who', 'sure', 'sel', 'share', 'setup', 'size', 'fill', 'blood', 'role', 'fillRest']); // tidak menghubungi server
 app.addEventListener('click', e => {
   awake();
   const el = e.target.closest('[data-act]');

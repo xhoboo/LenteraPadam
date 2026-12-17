@@ -25,8 +25,8 @@ function nightTo(g, k, c, rnd) { E.startNight(g); for (let i = 0; g.step.k !== k
 const vote = (g, dead = null) => { E.openVote(g); E.execute(g, dead); };
 
 test('setup cocok dengan jumlah pemain dan selalu punya 2 kedok', () => {
-  const evil = { 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 4 };
-  for (const lv of ['rendah', 'menengah']) for (let n = 5; n <= 12; n++) {
+  const evil = { 4: 1, 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 4, 13: 4, 14: 5, 15: 5, 16: 5, 17: 6, 18: 6, 19: 6, 20: 7 };
+  for (const lv of ['rendah', 'menengah']) for (let n = 4; n <= 20; n++) {
     const s = SETUPS[lv][n];
     assert.equal(s.length, n);
     assert.equal([...s].filter(isEvil).length, evil[n]);
@@ -197,7 +197,7 @@ test('syarat menang', () => {
 test('4.000 game acak selalu selesai tanpa macet', () => {
   const any = a => a[Math.floor(Math.random() * a.length)], wins = { terang: 0, gelap: 0 };
   for (let i = 0; i < 4000; i++) {
-    const n = 5 + i % 8, g = E.newGame(Array.from({ length: n }, (_, j) => ({ id: 'p' + j, name: 'N' + j })), i % 16 < 8 ? 'rendah' : 'menengah');
+    const n = 4 + i % 17, g = E.newGame(Array.from({ length: n }, (_, j) => ({ id: 'p' + j, name: 'N' + j })), i % 34 < 17 ? 'rendah' : 'menengah');
     for (let t = 0; !g.winner; t++) {
       assert(t < 500);
       if (g.phase === 'roles') E.startNight(g);

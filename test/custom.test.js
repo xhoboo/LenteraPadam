@@ -4,7 +4,7 @@ import { handle } from '../lib/api.js';
 import { memoryStore } from '../lib/store-memory.js';
 import { supabaseStore } from '../lib/store-supabase.js';
 import { createRoom, joinRoom, act, viewFor } from '../lib/rooms.js';
-import { ROLES, SETUPS, MANY, isEvil, deckError, deckWarnings } from '../public/roles.js';
+import { ROLES, SETUPS, MANY, isEvil, deckError, deckWarnings, fillRest } from '../public/roles.js';
 import { fakeSupabase, SECRET, PUBLIC } from '../dev/fake-supabase.js';
 
 const any = a => a[Math.floor(Math.random() * a.length)];
@@ -53,7 +53,7 @@ test('susunan yang salah ditolak', () => {
   assert.equal(deckError('XWWWW', 5), '');
   assert.equal(deckError('XAAWWWW', 7), '');
   const room = createRoom();
-  for (const m of [{ size: 4, deck: 'XWWW' }, { size: 13, deck: 'X' + 'W'.repeat(12) }, { size: 'x', deck: 'XWWWW' }, {}]) assert.throws(() => act(room, host, { type: 'custom', ...m }));
+  for (const m of [{ size: 3, deck: 'XWW' }, { size: 21, deck: 'X' + 'W'.repeat(20) }, { size: 'x', deck: 'XWWWW' }, {}]) assert.throws(() => act(room, host, { type: 'custom', ...m }));
   assert.equal(room.level, 'rendah');
 });
 
@@ -81,13 +81,23 @@ test('susunan sendiri: karakter yang dibagikan persis yang dipilih, ruang dibata
 
 test('1.500 game dengan susunan acak selalu selesai', () => {
   for (let i = 0; i < 1500; i++) {
-    const n = 5 + i % 8, room = createRoom();
+    const n = 4 + i % 17, room = createRoom();
     for (let j = 0; j < n; j++) joinRoom(room, 'N' + j);
     act(room, host, { type: 'custom', size: n, deck: randomDeck(n), bloodMoon: i % 2 === 0 });
     act(room, host, { type: 'deal' });
     assert(!('roles' in viewFor(room, { id: room.players[0].id })));
     playOut(room);
     assert(['terang', 'gelap'].includes(room.game.winner));
+  }
+});
+
+test('isi sisanya: Antek sampai jumlah Gelap biasa, sisanya Warga', () => {
+  assert.deepEqual(fillRest('XD', 20), { antek: 6, warga: 12 });
+  assert.deepEqual(fillRest('XRMFYUVD', 20), { antek: 0, warga: 12 });
+  assert.deepEqual(fillRest('XDPT', 4), { antek: 0, warga: 0 });
+  for (let n = 4; n <= 20; n++) {
+    const { antek, warga } = fillRest('XD', n), deck = 'XD' + 'A'.repeat(antek) + 'W'.repeat(warga);
+    assert.equal(deck.length, n); assert.equal(deckError(deck, n), '', deck);
   }
 });
 

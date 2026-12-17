@@ -1,6 +1,6 @@
 # Lentera Padam
 
-Web untuk memainkan Lentera Padam: 5 sampai 12 pemain, 1 narator manusia. Dimainkan tatap muka: web memandu narator dan menampilkan teks di HP pemain, sedangkan debat dan vote dilakukan langsung.
+Web untuk memainkan Lentera Padam: 4 sampai 20 pemain, 1 narator manusia. Dimainkan tatap muka: web memandu narator dan menampilkan teks di HP pemain, sedangkan debat dan vote dilakukan langsung.
 
 | Layanan | Tugasnya |
 |---|---|

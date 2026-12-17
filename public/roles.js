@@ -23,12 +23,22 @@ export const ROLES = {
 export const isEvil = r => ROLES[r].team === 'gelap';
 
 export const SETUPS = {
-  rendah: { 5: 'DPCWX', 6: 'DPTCXU', 7: 'DPTWWXM', 8: 'DPTCWWXU', 9: 'DPTCBLXMU', 10: 'DPTCBLWXMU', 11: 'DPTCLKKWXMU', 12: 'DPTCBLKKXMUA' },
-  menengah: { 5: 'DPCSX', 6: 'DPTSXV', 7: 'DPTSWXR', 8: 'DPTJSWXR', 9: 'DPTCJSXRY', 10: 'DPTCJSWXRU', 11: 'DPTJCKKWXRF', 12: 'DPTJCLKKXRFV' },
+  rendah: {
+    4: 'DPWX', 5: 'DPCWX', 6: 'DPTCXU', 7: 'DPTWWXM', 8: 'DPTCWWXU', 9: 'DPTCBLXMU', 10: 'DPTCBLWXMU', 11: 'DPTCLKKWXMU', 12: 'DPTCBLKKXMUA',
+    // Di atas 12, kursi tambahan diisi Warga dan Antek. Saksi dan Pemburu Jejak sengaja tidak dipakai: itu kedok Sang Kelam.
+    13: 'DPTCBLKKWXMUA', 14: 'DPTCBLKKWXMUAA', 15: 'DPTCBLKKWWXMUAA', 16: 'DPTCBLKKWWWXMUAA',
+    17: 'DPTCBLKKWWWXMUAAA', 18: 'DPTCBLKKWWWWXMUAAA', 19: 'DPTCBLKKWWWWWXMUAAA', 20: 'DPTCBLKKWWWWWXMUAAAA',
+  },
+  menengah: {
+    4: 'DPSX', 5: 'DPCSX', 6: 'DPTSXV', 7: 'DPTSWXR', 8: 'DPTJSWXR', 9: 'DPTCJSXRY', 10: 'DPTCJSWXRU', 11: 'DPTJCKKWXRF', 12: 'DPTJCLKKXRFV',
+    // Di atas 12, Terang tambahan berupa Warga. Saksi dan Pandai Besi sengaja tidak dipakai: itu kedok Sang Kelam.
+    13: 'DPTJCLKKWXRFV', 14: 'DPTJCLKKWXRFVM', 15: 'DPTJCLKKWWXRFVM', 16: 'DPTJCLKKWWWXRFVM',
+    17: 'DPTJCLKKWWWXRFVMY', 18: 'DPTJCLKKWWWWXRFVMY', 19: 'DPTJCLKKWWWWWXRFVMY', 20: 'DPTJCLKKWWWWWXRFVMYU',
+  },
 };
-export const BLOOD_MOON = [5, 8, 11];
-export const MIN_PLAYERS = 5;
-export const MAX_PLAYERS = 12;
+export const BLOOD_MOON = [5, 8, 11, 14, 17, 20];
+export const MIN_PLAYERS = 4;
+export const MAX_PLAYERS = 20;
 
 // ---------- Susunan buatan narator ----------
 export const countRoles = deck => { const c = {}; for (const r of deck) c[r] = (c[r] || 0) + 1; return c; };
@@ -43,6 +53,12 @@ export function deckError(deck, size) {
   if (n > size) return `Kurangi ${n - size} karakter`;
   if (evil >= n - evil) return 'Gelap harus lebih sedikit';
   return '';
+}
+// Kursi yang belum terisi: Antek sampai jumlah Gelap biasa untuk jumlah pemain ini, sisanya Warga.
+export function fillRest(deck, size) {
+  const evil = [...deck].filter(r => ROLES[r] && isEvil(r)).length, usual = [...SETUPS.rendah[size]].filter(isEvil).length;
+  const empty = Math.max(0, size - deck.length), antek = Math.min(empty, Math.max(0, usual - evil));
+  return { antek, warga: empty - antek };
 }
 // Susunan tetap boleh dipakai, tetapi narator perlu tahu risikonya.
 export function deckWarnings(deck) {

@@ -79,6 +79,6 @@ test('masuk ulang dengan nama sama butuh izin narator', () => {
 test('nama kembar dan ruang penuh ditolak', () => {
   const room = createRoom();
   joinRoom(room, ' Ayu '); assert.throws(() => joinRoom(room, 'AYU')); assert.throws(() => joinRoom(room, '   '));
-  for (let i = 0; i < 11; i++) joinRoom(room, 'P' + i);
+  for (let i = 0; i < 19; i++) joinRoom(room, 'P' + i);
   assert.throws(() => joinRoom(room, 'Telat'));
 });

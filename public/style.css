@@ -126,7 +126,7 @@ form { display: grid; gap: 1rem; }
 .back + b { margin-right: auto; }
 
 /* Atur karakter: lentera menyala berarti karakternya dipakai */
-.chips { display: grid; grid-template-columns: repeat(8, 1fr); gap: .25rem; }
+.chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: .25rem; }
 .chips button { min-height: 2.75rem; padding: 0; border: 0; border-radius: .625rem; background: var(--surface); color: var(--text); font-variant-numeric: tabular-nums; }
 .chips button[aria-pressed="true"] { background: var(--flame); color: #1d1403; font-weight: 600; }
 .chips button:disabled { opacity: .35; cursor: default; }
