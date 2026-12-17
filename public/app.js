@@ -21,10 +21,15 @@ let V = null;          // keadaan terakhir dari server
 let rev = 0, online = true;
 const ui = { sheet: null, fresh: false, sel: [], selKey: '', who: null, sure: false, draft: null, code: linkCode, name: '' };
 
+// Permintaan yang menggantung (sinyal HP buruk) dibatalkan, supaya tombol tidak terkunci selamanya.
+const LIMIT = 15000;
 async function post(path, data) {
-  const mine = sess;
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(mine ? { Authorization: `Bearer ${mine.token}` } : {}) }, body: JSON.stringify({ code: mine?.code, ...data }) });
-  const out = await res.json().catch(() => ({}));
+  const mine = sess, stop = new AbortController(), timer = setTimeout(() => stop.abort(), LIMIT);
+  let res, out;
+  try {
+    res = await fetch(path, { method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json', ...(mine ? { Authorization: `Bearer ${mine.token}` } : {}) }, body: JSON.stringify({ code: mine?.code, ...data }) });
+    out = await res.json().catch(() => ({}));
+  } finally { clearTimeout(timer); }
   if (!res.ok) throw Object.assign(new Error(out.error || 'Server tidak menjawab.'), { status: res.status });
   return out;
 }
@@ -46,8 +51,10 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 
 // Server tidak menyimpan sambungan. HP mengambil keadaan terbaru saat ada kabar dari Supabase,
 // dan tetap mengecek berkala kalau-kalau kabarnya terlewat.
-const FOLLOW_UP = 900; // harus lebih lama dari PING_GAP di lib/api.js
-let live = null, liveOn = false, pollTimer, newsTimer, fetching = false, again = false, misses = 0;
+// Server tidak mengirim kabar untuk perubahan yang datang kurang dari PING_GAP (lib/api.js) sesudah kabar sebelumnya,
+// jadi HP mengecek ulang dua kali sesudah tiap kabar. Yang kedua untuk perubahan yang lambat tersimpan.
+const FOLLOW_UP = [900, 2500];
+let live = null, liveOn = false, pollTimer, newsTimers = [], fetching = false, again = false, misses = 0;
 const pause = () => {
   if (!online) return Math.min(1000 * 2 ** misses, 10000);
   if (!V?.live) return 1200;                 // server lokal tanpa Supabase
@@ -55,7 +62,8 @@ const pause = () => {
   return 25000;
 };
 const poll = () => { clearTimeout(pollTimer); if (sess) pollTimer = setTimeout(refresh, pause()); };
-function news() { refresh(); clearTimeout(newsTimer); newsTimer = setTimeout(refresh, FOLLOW_UP); }
+const stopNews = () => { newsTimers.forEach(clearTimeout); newsTimers = []; };
+function news() { refresh(); stopNews(); newsTimers = FOLLOW_UP.map(ms => setTimeout(refresh, ms)); }
 
 async function refresh() {
   if (!sess) return;
@@ -79,7 +87,7 @@ function accept(out) {
   if (out.view.phase === 'gone') return gone(V?.host ? 'Ruang ditutup.' : 'Kamu sudah keluar dari ruang.', V?.host);
   const back = !online;
   online = true;
-  if (out.rev < rev) return;                 // jawaban lama yang datang terlambat
+  if (out.rev < rev) { if (back) render(); return; } // jawaban lama yang datang terlambat
   rev = out.rev;
   const text = JSON.stringify(out.view), same = text === shown;
   shown = text;
@@ -90,7 +98,7 @@ function accept(out) {
 let shown = '';
 function connect() {
   live?.close(); live = null; liveOn = false; rev = 0; misses = 0; shown = ''; online = true;
-  clearTimeout(newsTimer); clearTimeout(pollTimer);
+  stopNews(); clearTimeout(pollTimer);
   refresh();
 }
 // Dari localhost, tautan memakai alamat jaringan supaya bisa dibuka HP.
@@ -98,7 +106,12 @@ let origin = location.origin;
 const roomUrl = () => `${origin}/?k=${V.code}`;
 if (!DEBUG && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch('/api/lan').then(r => r.json()).then(r => { if (r.origin) { origin = r.origin; render(); } }).catch(() => {});
 // closed: ruangnya sudah tidak ada, jadi kodenya tidak perlu tersisa di halaman awal.
-function gone(msg, closed) { if (closed) { ui.code = ''; history.replaceState(null, '', '/'); } sess = null; V = null; keep(null); live?.close(); live = null; clearTimeout(pollTimer); clearTimeout(newsTimer); ui.sheet = null; render(); if (msg) toast(msg); }
+function gone(msg, closed) {
+  if (closed) { ui.code = ''; history.replaceState(null, '', '/'); }
+  sess = null; V = null; keep(null); live?.close(); live = null; clearTimeout(pollTimer); stopNews(); ui.sheet = null;
+  lock?.release().catch(() => {}); lock = null; // di luar ruang, layar boleh mati lagi
+  render(); if (msg) toast(msg);
+}
 function enter(r) { sess = { code: r.code, token: r.token }; keep(sess); history.replaceState(null, '', '/?k=' + r.code); V = null; render(); connect(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (sess) { live?.wake(); refresh(); } awake(); });
 addEventListener('online', () => { if (sess) { live?.wake(); refresh(); } });
@@ -107,13 +120,17 @@ let lock = null;
 async function awake() { if (sess && !lock && navigator.wakeLock) try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } }
 
 let showTimer;
+// Sesudah layar berganti, ketukan ke server diabaikan sebentar. Tombol utama layar berikutnya ada di tempat yang sama,
+// jadi ketukan ganda pada Lanjut bisa melewati satu karakter tanpa sempat dipanggil.
+const CALM = 450;
+let calmUntil = 0;
 function receive(v) {
   const before = ui.selKey;
   V = v;
   clearTimeout(showTimer);
   if (v.me?.showFor) showTimer = setTimeout(refresh, v.me.showFor + 150); // karakter yang dibuka narator tertutup lagi
   const key = `${v.phase}/${v.night}/${v.step?.k}/${v.step?.done}/${v.result?.revenge?.target}`;
-  if (before !== key) { Object.assign(ui, { selKey: key, sel: [], sure: false, who: null, sheet: null }); render(); scrollTo(0, 0); } else render();
+  if (before !== key) { Object.assign(ui, { selKey: key, sel: [], sure: false, who: null, sheet: null }); calmUntil = Date.now() + CALM; render(); scrollTo(0, 0); } else render();
   awake(); // pemain tidak menekan apa pun selama permainan, jadi layarnya dijaga dari sini
 }
 
@@ -246,7 +263,7 @@ function hostView() {
     }
     case 'roles': return { title: 'Persiapan',
       body: `${head('Karakter sudah dibagikan', 'Semua pemain sedang membaca layarnya. Mulai kalau semuanya sudah paham.')}${cast()}
-      <div><button class="link" data-act="deal">Acak ulang karakter</button></div>`,
+      <div><button class="link" data-act="redeal">Acak ulang karakter</button></div>`,
       foot: btn('Mulai malam pertama', 'night') };
     case 'night': {
       const gelap = s.k === 'gelap' ? `<ul class="rows">${s.actors.map(id => `<li><b>${nm(id)}</b><span class="end">${ROLES[V.roles[id]].name}</span></li>`).join('')}</ul>` : `<p class="who">${list(s.actors)}</p>`;
@@ -462,6 +479,8 @@ const on = {
     catch (e) { if (e.name !== 'AbortError') toast(url); }
   },
   level: id => act('level', { level: id }),
+  redeal: () => act('deal', { again: true }),
+  next: () => act('next', { at: V.progress?.at ?? null }),
   kick: id => act('kick', { id }),
   pick: () => act('pick', { ids: ui.sel }),
   curse: id => act('curse', { id }),
@@ -481,7 +500,8 @@ app.addEventListener('click', e => {
   if (el.classList.contains('veil') && e.target !== el) return;
   const a = el.dataset.act;
   const run = on[a] || (() => act(a));
-  if (LOCAL.has(a)) run(el.dataset.id); else once(el, () => run(el.dataset.id));
+  if (LOCAL.has(a)) run(el.dataset.id);
+  else if (Date.now() >= calmUntil) once(el, () => run(el.dataset.id));
 });
 app.addEventListener('input', e => { if (e.target.name in ui) ui[e.target.name] = e.target.value; });
 app.addEventListener('submit', e => {

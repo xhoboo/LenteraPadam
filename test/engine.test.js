@@ -71,6 +71,34 @@ test('Musang menutupi Sang Kelam, Bayangan terbaca Sang Kelam', () => {
   g = make('DPTCJSXRY'); nightTo(g, 'D', { R: ['S'] }); E.pick(g, 'D', ['Y', 'C']); assert.equal(g.step.answer, 'Ada Sang Kelam');
 });
 
+test('Musang hanya menutupi Sang Kelam, bukan Bayangan Kelam', () => {
+  const dukun = ids => { const g = make('DPTWWXUY'); nightTo(g, 'D'); E.pick(g, 'D', ids); return g.step.answer; };
+  assert.equal(dukun(['U', 'Y']), 'Ada Sang Kelam');
+  assert.equal(dukun(['X', 'U']), 'Tidak ada Sang Kelam');
+  assert.equal(dukun(['X', 'Y']), 'Ada Sang Kelam');
+  assert.equal(dukun(['U', 'W1']), 'Tidak ada Sang Kelam');
+});
+
+test('Penjaga Pintu yang dikutuk boleh menjaga orang yang sama dua malam kemudian', () => {
+  const g = make('DPTSWXR'); night(g); vote(g, 'W1');
+  night(g, { R: ['D'], P: ['D'], X: ['T'] }); assert.equal(g.lastGuard, 'D'); vote(g);
+  night(g, { arwah: { W1: 'P', T: 'P' }, R: ['D'], X: ['S'] }); assert.equal(g.lastGuard, null); vote(g);
+  nightTo(g, 'P', { R: ['D'] }); assert(g.step.targets.includes('D')); assert.equal(g.step.banned, null);
+});
+
+test('perintah dengan kunci bawaan JavaScript ditolak', () => {
+  const g = make('DPTSWXR'); night(g); E.openVote(g);
+  for (const bad of ['__proto__', 'constructor', 'toString', 5, null, undefined]) if (bad !== null) assert.throws(() => E.execute(g, bad));
+  assert.throws(() => E.newGame([...'abcd'].map(id => ({ id, name: id })), 'toString'));
+});
+
+test('Lanjut yang datang dua kali tidak melompati langkah', () => {
+  const g = make('DPTSWXR'); E.startNight(g);
+  const at = g.stepNo; E.advance(g, at);
+  assert.throws(() => E.advance(g, at), /sudah dilewati/);
+  assert.equal(g.stepNo, at + 1);
+});
+
 test('Kawan Lama hanya bisa diberi teman Terang', () => {
   const g = make('DPTCBLXMU'); nightTo(g, 'C');
   assert(g.step.targets.every(id => !isEvil(g.p[id].role)));

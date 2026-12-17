@@ -76,6 +76,33 @@ test('masuk ulang dengan nama sama butuh izin narator', () => {
   assert.equal(whoIs(room, old), null);
 });
 
+test('level dan pemain dengan nama bawaan JavaScript ditolak', () => {
+  const room = createRoom(), host = { host: true };
+  for (const level of ['toString', '__proto__', 'constructor', 'custom']) assert.throws(() => act(room, host, { type: 'level', level }));
+  assert.equal(room.level, 'rendah');
+  for (let i = 0; i < 5; i++) joinRoom(room, 'N' + i);
+  act(room, host, { type: 'deal' });
+  for (const id of ['__proto__', 'constructor', 'toString']) assert.throws(() => act(room, host, { type: 'show', id }));
+});
+
+test('ketukan ganda: Bagikan karakter tidak mengacak ulang, Lanjut tidak melompat', () => {
+  const { room, host } = setup(7), first = JSON.stringify(room.game.p);
+  assert.throws(() => act(room, host, { type: 'deal' }), /sudah dibagikan/);
+  assert.equal(JSON.stringify(room.game.p), first);
+  act(room, host, { type: 'deal', again: true });
+  act(room, host, { type: 'night' });
+  const at = room.game.stepNo;
+  act(room, host, { type: 'next', at });
+  assert.throws(() => act(room, host, { type: 'next', at }), /sudah dilewati/);
+  assert.equal(room.game.stepNo, at + 1);
+});
+
+test('id pemain selalu unik', () => {
+  const room = createRoom();
+  for (let i = 0; i < 20; i++) joinRoom(room, 'N' + i);
+  assert.equal(new Set(room.players.map(p => p.id)).size, 20);
+});
+
 test('nama kembar dan ruang penuh ditolak', () => {
   const room = createRoom();
   joinRoom(room, ' Ayu '); assert.throws(() => joinRoom(room, 'AYU')); assert.throws(() => joinRoom(room, '   '));

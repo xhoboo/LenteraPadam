@@ -70,7 +70,7 @@ test('susunan sendiri: karakter yang dibagikan persis yang dipilih, ruang dibata
   assert.throws(() => act(room, id, { type: 'custom', size: 6, deck: 'XWWWWW' }));
   const seats = new Set();
   for (let i = 0; i < 60; i++) {
-    act(room, host, { type: 'deal' });
+    act(room, host, { type: 'deal', again: i > 0 });
     const g = room.game;
     assert.equal(g.ids.map(x => g.p[x].role).sort().join(''), [...'XAWWWL'].sort().join(''));
     assert.equal(g.bloodMoon, true);
