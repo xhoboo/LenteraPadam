@@ -52,7 +52,9 @@ Butuh Node 20 ke atas. Tidak ada yang perlu di-install, dan Supabase tidak diper
 
 Buka http://localhost:3000. Alamat untuk HP di Wi-Fi yang sama muncul di terminal. Kalau HP tidak bisa membuka, port 3000 perlu diizinkan di Windows Firewall.
 
-Mencoba sendirian: di halaman awal, pilih latihan **Jadi pemain** atau **Jadi narator**. Peran lainnya diisi bot. Untuk mencoba ruang sungguhan, buat ruang di satu tab, lalu buka `http://localhost:3000/?k=KODE&baru` di tab lain untuk tiap pemain (minimal 5). Cara `&baru` juga berlaku di versi online.
+Mencoba sendirian: buat ruang di satu tab, lalu buka `http://localhost:3000/?k=KODE&baru` di tab lain untuk tiap pemain (minimal 5). Cara `&baru` juga berlaku di versi online.
+
+Melihat semua layar sekaligus: buka `/debug` (misalnya https://lenterapadam.vercel.app/debug). Isinya semua layar narator dan pemain dalam tiap keadaan, dibuat dengan memainkan beberapa cerita contoh memakai aturan game yang asli (`lib/debug.js`). Tiap layar punya kode seperti `N-12`, jadi mudah disebut saat minta perbaikan.
 
 ## Cara pakai
 
@@ -76,7 +78,7 @@ Ruang dihapus saat narator menekan **Kembali** di ruang tunggu, atau setelah 12 
 | `public/live.js` | Sambungan ke Supabase Realtime |
 | `lib/engine.js` | Aturan game |
 | `lib/rooms.js` | Hak akses, dan apa yang boleh dilihat tiap orang |
-| `lib/bots.js` | Bot untuk latihan narator dan latihan pemain |
+| `lib/debug.js`, `public/debug.*` | Halaman `/debug` berisi semua layar |
 | `lib/api.js` | Menangani permintaan dari HP, termasuk yang datang bersamaan |
 | `lib/store-*.js` | Penyimpanan: Supabase, atau memori untuk mode lokal |
 | `api/` | Pintu masuk di Vercel |

@@ -57,19 +57,19 @@ export function deckWarnings(deck) {
   return out;
 }
 
-// title: yang dipanggil narator. say: suara narator di latihan pemain. act: perintah di HP pemain yang bangun.
+// title: yang dipanggil narator. act: perintah di HP pemain yang bangun.
 export const STEPS = {
-  gelap: { title: 'Kaum Gelap', say: 'Kaum Gelap, bangunlah. Kenali temanmu.' },
-  kembar: { title: 'Si Kembar', say: 'Si Kembar, bangunlah. Kalian tidak sendirian.' },
-  arwah: { title: 'Arwah', say: 'Para arwah, bangunlah. Pilih satu orang yang masih hidup.' },
-  R: { title: 'Peracun', say: 'Peracun, bangunlah. Siapa yang kamu racuni?', act: 'Tunjuk 1 orang untuk diracuni.', hint: 'Peluang racunnya bekerja 50%. Dia tidak akan tahu.', count: 1 },
-  M: { title: 'Pembungkam', say: 'Pembungkam, bangunlah. Siapa yang kamu bungkam?', act: 'Tunjuk 1 orang yang tidak bisa vote besok.', count: 1 },
-  F: { title: 'Pemfitnah', say: 'Pemfitnah, bangunlah. Siapa yang kamu fitnah?', act: 'Tunjuk 1 orang untuk difitnah.', hint: 'Besok dia mendapat 1 suara tambahan.', count: 1 },
-  T: { title: 'Juru Telisik', say: 'Juru Telisik, bangunlah. Tunjuk dua orang.', act: 'Tunjuk 2 orang.', hint: 'Kamu akan tahu apakah mereka satu kubu.', count: 2 },
-  C: { title: 'Kawan Lama', say: 'Kawan Lama, bangunlah. Ini teman yang bisa kamu percaya.', ask: 'Pilih 1 teman Terang untuk dia', count: 1 },
-  P: { title: 'Penjaga Pintu', say: 'Penjaga Pintu, bangunlah. Siapa yang kamu jaga?', act: 'Tunjuk 1 orang untuk dijaga.', count: 1 },
-  X: { title: 'Sang Kelam', say: 'Sang Kelam, bangunlah. Siapa yang kamu bunuh?', act: 'Tunjuk 1 orang untuk dibunuh.', count: 1 },
-  S: { title: 'Saksi', say: 'Saksi, bangunlah. Tunjuk dua orang.', act: 'Tunjuk 2 orang.', hint: 'Siang nanti seluruh kota tahu apakah Sang Kelam ada di antara mereka.', count: 2 },
-  D: { title: 'Dukun', say: 'Dukun, bangunlah. Tunjuk dua orang.', act: 'Tunjuk 2 orang.', hint: 'Kamu akan tahu apakah Sang Kelam ada di antara mereka.', count: 2 },
-  J: { title: 'Pemburu Jejak', say: 'Pemburu Jejak, bangunlah. Siapa yang kamu ikuti?', act: 'Tunjuk 1 orang untuk diikuti.', hint: 'Kamu akan tahu apakah karakternya bangun malam ini.', count: 1 },
+  gelap: { title: 'Kaum Gelap' },
+  kembar: { title: 'Si Kembar' },
+  arwah: { title: 'Arwah' },
+  R: { title: 'Peracun', act: 'Tunjuk 1 orang untuk diracuni.', hint: 'Peluang racunnya bekerja 50%. Dia tidak akan tahu.', count: 1 },
+  M: { title: 'Pembungkam', act: 'Tunjuk 1 orang yang tidak bisa vote besok.', count: 1 },
+  F: { title: 'Pemfitnah', act: 'Tunjuk 1 orang untuk difitnah.', hint: 'Besok dia mendapat 1 suara tambahan.', count: 1 },
+  T: { title: 'Juru Telisik', act: 'Tunjuk 2 orang.', hint: 'Kamu akan tahu apakah mereka satu kubu.', count: 2 },
+  C: { title: 'Kawan Lama', ask: 'Pilih 1 teman Terang untuk dia', count: 1 },
+  P: { title: 'Penjaga Pintu', act: 'Tunjuk 1 orang untuk dijaga.', count: 1 },
+  X: { title: 'Sang Kelam', act: 'Tunjuk 1 orang untuk dibunuh.', count: 1 },
+  S: { title: 'Saksi', act: 'Tunjuk 2 orang.', hint: 'Siang nanti seluruh kota tahu apakah Sang Kelam ada di antara mereka.', count: 2 },
+  D: { title: 'Dukun', act: 'Tunjuk 2 orang.', hint: 'Kamu akan tahu apakah Sang Kelam ada di antara mereka.', count: 2 },
+  J: { title: 'Pemburu Jejak', act: 'Tunjuk 1 orang untuk diikuti.', hint: 'Kamu akan tahu apakah karakternya bangun malam ini.', count: 1 },
 };

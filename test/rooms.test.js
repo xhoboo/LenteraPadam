@@ -61,7 +61,7 @@ test('tombol siap, dan kembali belum siap untuk game berikutnya', () => {
 
 test('pemain tidak bisa memakai perintah narator', () => {
   const { room } = setup(7);
-  for (const type of ['night', 'next', 'pick', 'openVote', 'execute', 'spend', 'show', 'revenge', 'deal', 'lobby', 'kick', 'claim', 'level', 'custom', 'go', 'point', 'vote', 'want', 'bots']) assert.throws(() => act(room, { id: room.players[0].id }, { type, id: room.players[1].id, level: 'rendah' }));
+  for (const type of ['night', 'next', 'pick', 'openVote', 'execute', 'spend', 'show', 'revenge', 'deal', 'lobby', 'kick', 'claim', 'level', 'custom', 'bots']) assert.throws(() => act(room, { id: room.players[0].id }, { type, id: room.players[1].id, level: 'rendah' }));
 });
 
 test('masuk ulang dengan nama sama butuh izin narator', () => {

@@ -20,7 +20,7 @@ const lanAddress = () => new Promise(done => {
   s.connect(53, '192.0.2.1', () => end(s.address().address));
 });
 
-const STATIC = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'], '/live.js': ['live.js', 'text/javascript'], '/roles.js': ['roles.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/manifest.json': ['manifest.json', 'application/manifest+json'] };
+const STATIC = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'], '/live.js': ['live.js', 'text/javascript'], '/debug': ['debug.html', 'text/html'], '/debug.js': ['debug.js', 'text/javascript'], '/roles.js': ['roles.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/manifest.json': ['manifest.json', 'application/manifest+json'] };
 
 const server = http.createServer(async (req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }); res.end(body); };

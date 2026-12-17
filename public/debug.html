@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lentera Padam · Debug</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+  body[data-debug] { background: #2c2c2e; }
+  .dbg-head { position: sticky; top: 0; z-index: 20; background: #1c1c1e; border-bottom: 1px solid #3a3a3c; padding: .75rem 1.25rem; display: grid; gap: .75rem; }
+  .dbg-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+  .dbg-row h1 { font-size: 1.25rem; margin-right: auto; }
+  .dbg-row .seg { --surface: #2c2c2e; --raise: #3a3a3c; }
+  .dbg-row .seg button { padding: 0 .875rem; }
+  .dbg-label { color: #8e8e93; font-size: .8125rem; margin-right: -.5rem; }
+  .dbg-nav { display: flex; flex-wrap: wrap; gap: .25rem .875rem; font-size: .875rem; }
+  .dbg-nav a { color: #d1d1d6; text-decoration: none; }
+  .dbg-nav a b { color: #ffb547; font-weight: 600; margin-right: .25rem; }
+  .dbg-nav a span { color: #8e8e93; }
+  .dbg-sec { padding: 1.5rem 1.25rem 0; scroll-margin-top: 7.5rem; }
+  .dbg-sec > h2 { font: 700 1.375rem/1.2 "Space Grotesk", Inter, sans-serif; }
+  .dbg-sec > h2 b { color: #ffb547; margin-right: .5rem; }
+  .dbg-sec > p { color: #98989d; margin-top: .25rem; font-size: .9375rem; }
+  .dbg-grid { display: flex; flex-wrap: wrap; gap: 1.5rem; padding: 1rem 0 1.5rem; align-items: flex-start; }
+  .small .dbg-grid { zoom: .6; gap: 2rem; }
+  .shot { margin: 0; width: 390px; display: grid; gap: .5rem; }
+  .shot figcaption { font-size: .875rem; line-height: 1.35; color: #ececec; min-height: 2.4em; }
+  .shot figcaption b { color: #ffb547; margin-right: .375rem; }
+  .shot figcaption small { display: block; color: #98989d; font-size: .8125rem; }
+  .small .shot figcaption { font-size: 1.25rem; }
+  .small .shot figcaption small { font-size: 1.125rem; }
+  /* Satu HP. transform membuat lembar bawah (position: fixed) menempel di HP ini, bukan di jendela. */
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 2rem; overflow: hidden; transform: translateZ(0); background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px #48484a; }
+  .phone .scroll { height: 100%; overflow-y: auto; }
+  .phone .screen { min-height: 100%; }
+  .phone .sheet { max-height: 86%; }
+  .dbg-empty { padding: 3rem 1.25rem; color: #98989d; }
+</style>
+</head>
+<body data-debug="1" data-theme="night">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="lamp" viewBox="0 0 40 58">
+    <path class="l-hook" d="M20 0v8" />
+    <path class="l-frame" d="M13 14c0-8 14-8 14 0" />
+    <path class="l-cap" d="M10 14h20l3 6H7z" />
+    <rect class="l-glass" x="9" y="20" width="22" height="26" rx="5" />
+    <path class="l-flame" d="M20 25c5 6 6 9 6 12a6 6 0 0 1-12 0c0-3 1-6 6-12z" />
+    <path class="l-cap" d="M7 46h26v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" />
+  </symbol>
+  <symbol id="lamp-s" viewBox="0 0 40 58">
+    <rect class="t-glass" x="9" y="8" width="22" height="42" rx="6" />
+    <path class="t-flame" d="M20 21c4 5 5 9 0 16c-5-7-4-11 0-16z" />
+  </symbol>
+</svg>
+<header class="dbg-head">
+  <div class="dbg-row">
+    <h1>Lentera Padam · semua layar</h1>
+    <span class="dbg-label">Peran</span><div class="seg" data-f="role"><button data-v="" aria-pressed="true">Semua</button><button data-v="narator" aria-pressed="false">Narator</button><button data-v="pemain" aria-pressed="false">Pemain</button></div>
+    <span class="dbg-label">Jumlah</span><div class="seg" data-f="n"><button data-v="" aria-pressed="true">Semua</button><button data-v="5" aria-pressed="false">5 pemain</button><button data-v="12" aria-pressed="false">12 pemain</button></div>
+    <span class="dbg-label">Ukuran</span><div class="seg" data-f="size"><button data-v="" aria-pressed="true">Besar</button><button data-v="small" aria-pressed="false">Kecil</button></div>
+  </div>
+  <nav class="dbg-nav" id="nav"></nav>
+</header>
+<main id="debug"><p class="dbg-empty">Memuat semua layar…</p></main>
+<script type="module" src="/debug.js"></script>
+</body>
+</html>

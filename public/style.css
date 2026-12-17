@@ -1,11 +1,11 @@
 /* Malam: hitam pekat. Siang: abu-abu gelap yang redup. Tanpa animasi. */
 :root { color-scheme: dark; }
-body[data-theme="night"] {
+[data-theme="night"] {
   --bg: #000000; --surface: #141416; --raise: #1c1c1e; --sheet: #1c1c1e; --line: #2c2c2e;
   --text: #f2f2f2; --muted: #8e8e93; --flame: #ffb547; --accent: #ffb547;
   --gelap: #ff8f84; --glass-off: #1c1c1e; --edge: #636366; --edge-off: #48484a;
 }
-body[data-theme="day"] {
+[data-theme="day"] {
   --bg: #1c1c1e; --surface: #2c2c2e; --raise: #3a3a3c; --sheet: #2c2c2e; --line: #3a3a3c;
   --text: #ececec; --muted: #98989d; --flame: #ffb547; --accent: #ffb547;
   --gelap: #ff8f84; --glass-off: #2c2c2e; --edge: #7c7c80; --edge-off: #58585c;
@@ -148,8 +148,6 @@ form { display: grid; gap: 1rem; }
 .bar { position: sticky; bottom: calc(-1 * max(1.5rem, env(safe-area-inset-bottom))); margin: 1.25rem -1.375rem calc(-1 * max(1.5rem, env(safe-area-inset-bottom))); padding: .75rem 1.375rem max(1rem, env(safe-area-inset-bottom)); background: var(--sheet); border-top: 1px solid var(--line); display: grid; gap: .5rem; z-index: 1; }
 .tally { display: flex; justify-content: space-between; gap: 1rem; }
 .caution { font-size: .9375rem; line-height: 1.4; color: var(--gelap); }
-.tip { background: var(--surface); border-radius: 1rem; padding: .875rem 1.125rem; color: var(--muted); }
-.tip b { color: var(--text); font-weight: 600; }
 
 /* Layar pemain: satu pesan di tengah */
 .hush { flex: 1; display: grid; align-content: center; justify-items: center; gap: .75rem; text-align: center; padding: 2rem 0; }
@@ -163,11 +161,6 @@ form { display: grid; gap: 1rem; }
 .who { font-size: 1.125rem; color: var(--muted); }
 .gone { color: var(--muted); font-weight: 400; }
 .screen > .main:first-child { padding-top: max(1.75rem, env(safe-area-inset-top)); }
-
-/* Pilihan karakter di latihan */
-.wrap { display: flex; flex-wrap: wrap; gap: .5rem; }
-.wrap button { min-height: 2.75rem; padding: 0 .875rem; border: 0; border-radius: .875rem; background: var(--surface); }
-.wrap button[aria-pressed="true"] { background: var(--flame); color: #1d1403; font-weight: 600; }
 
 /* Daftar pemain narator: klik nama untuk membuka karakternya di HP pemain itu */
 .rows > li.person { display: grid; grid-template-columns: 1fr; gap: .25rem; padding: 0; }

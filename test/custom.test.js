@@ -4,7 +4,6 @@ import { handle } from '../lib/api.js';
 import { memoryStore } from '../lib/store-memory.js';
 import { supabaseStore } from '../lib/store-supabase.js';
 import { createRoom, joinRoom, act, viewFor } from '../lib/rooms.js';
-import { runBots, botsBusy, countVotes } from '../lib/bots.js';
 import { ROLES, SETUPS, MANY, isEvil, deckError, deckWarnings } from '../public/roles.js';
 import { fakeSupabase, SECRET, PUBLIC } from '../dev/fake-supabase.js';
 
@@ -21,26 +20,22 @@ function randomDeck(n) {
     if (!deckError(d, n)) return d;
   }
 }
-// Menjalankan latihan sampai selesai. Orang sungguhan menekan apa pun yang bisa ditekan saat bot diam.
+// Memainkan game sampai selesai. Narator mengklik pilihan acak, seperti pemain yang menunjuk sembarang.
 function playOut(room) {
-  const g = room.game, player = room.practice === 'player', me = room.players[0].id, who = player ? { id: me } : host;
-  let now = Date.now(), steps = 0;
+  const g = room.game, alive = () => g.ids.filter(i => g.p[i].alive);
+  let steps = 0;
   while (g.phase !== 'end') {
     assert(++steps < 5000, `macet di ${g.phase}/${g.step?.k}`);
-    if (botsBusy(room, now)) { runBots(room, now); now += 2500; continue; }
-    const v = viewFor(room, who), s = v.step, owed = g.phase === 'result' && g.result.revenge && !g.result.revenge.target;
-    if (owed) act(room, who, { type: 'revenge', id: player ? any(g.ids.filter(i => g.p[i].alive)) : v.hint.ids[0] });
-    else if (player) {
-      if (g.phase === 'vote') act(room, who, { type: 'vote', id: v.me.canVote && Math.random() < 0.8 ? any(g.ids.filter(i => g.p[i].alive)) : 'skip' });
-      else if (s?.type === 'pick' && !s.done) act(room, who, { type: 'point', ids: [...s.targets].sort(() => Math.random() - 0.5).slice(0, s.count) });
-      else if (s?.type === 'ghosts' && !s.mine) act(room, who, { type: 'curse', id: any(s.targets) });
-      else act(room, who, { type: 'go' });
-    } else if (['roles', 'result'].includes(g.phase)) act(room, host, { type: 'night' });
+    const s = g.step, owed = g.phase === 'result' && g.result.revenge && !g.result.revenge.target;
+    if (owed) act(room, host, { type: 'revenge', id: any(alive()) });
+    else if (['roles', 'result'].includes(g.phase)) act(room, host, { type: 'night' });
     else if (g.phase === 'day') act(room, host, { type: 'openVote' });
-    else if (g.phase === 'vote') { assert(v.hint.picks); act(room, host, { type: 'execute', id: countVotes(g, v.hint.picks).dead }); }
-    else {
-      if (s.type === 'pick' && !s.done) act(room, host, { type: 'pick', ids: v.hint.ids });
-      if (s.type === 'narrator' && !s.done) act(room, host, { type: 'pick', ids: [any(s.targets)] });
+    else if (g.phase === 'vote') {
+      g.vote.ghosts.filter(() => Math.random() < 0.3).forEach(id => act(room, host, { type: 'spend', id }));
+      act(room, host, { type: 'execute', id: Math.random() < 0.8 ? any(alive()) : null });
+    } else {
+      if (s.type === 'ghosts') s.actors.forEach(id => act(room, { id }, { type: 'curse', id: any(s.targets) }));
+      if (['pick', 'narrator'].includes(s.type) && !s.done) act(room, host, { type: 'pick', ids: [...s.targets].sort(() => Math.random() - 0.5).slice(0, s.count) });
       act(room, host, { type: 'next' });
     }
   }
@@ -84,53 +79,22 @@ test('susunan sendiri: karakter yang dibagikan persis yang dipilih, ruang dibata
   assert(seats.size > 3, 'karakter harus diacak');
 });
 
-test('1.500 latihan narator dengan susunan acak selalu selesai', () => {
+test('1.500 game dengan susunan acak selalu selesai', () => {
   for (let i = 0; i < 1500; i++) {
-    const n = 5 + i % 8, room = createRoom('narrator');
+    const n = 5 + i % 8, room = createRoom();
+    for (let j = 0; j < n; j++) joinRoom(room, 'N' + j);
     act(room, host, { type: 'custom', size: n, deck: randomDeck(n), bloodMoon: i % 2 === 0 });
-    assert.equal(room.players.length, n);
     act(room, host, { type: 'deal' });
+    assert(!('roles' in viewFor(room, { id: room.players[0].id })));
     playOut(room);
     assert(['terang', 'gelap'].includes(room.game.winner));
   }
 });
 
-test('1.500 latihan pemain selalu selesai, dengan role yang dipilih', () => {
-  for (let i = 0; i < 1500; i++) {
-    const room = createRoom('player', 'Ayu'), me = { id: room.players[0].id }, n = 5 + i % 8, level = i % 2 ? 'rendah' : 'menengah', want = any([...SETUPS[level][n]]);
-    act(room, me, { type: 'bots', n }); act(room, me, { type: 'level', level }); act(room, me, { type: 'want', role: want });
-    act(room, me, { type: 'go' });
-    assert.equal(room.players[0].name, 'Ayu'); assert.equal(room.players[0].id, me.id); assert.equal(room.players.length, n);
-    assert.equal(viewFor(room, me).me.role, want);
-    assert(!('roles' in viewFor(room, me)) && !JSON.stringify(viewFor(room, me)).includes(room.host));
-    playOut(room);
-    assert(['terang', 'gelap'].includes(room.game.winner));
-  }
-});
-
-test('hitungan vote: Lurah 2, fitnah tambah 1, seri dan Lewati berarti tidak ada yang mati', () => {
-  const room = createRoom('narrator'); act(room, host, { type: 'custom', size: 6, deck: 'LWWWXF' }); act(room, host, { type: 'deal' });
-  const g = room.game, L = g.ids.find(i => g.p[i].role === 'L'), [a, b, c, d] = g.ids.filter(i => i !== L);
-  assert.equal(countVotes(g, { [L]: a, [a]: b }).dead, a);
-  assert.equal(countVotes(g, { [L]: a, [a]: b, [c]: b }).dead, null);
-  g.slandered = b; assert.equal(countVotes(g, { [L]: a, [a]: b, [c]: b }).dead, b);
-  g.slandered = null; g.cursed = L; assert.equal(countVotes(g, { [L]: a, [a]: b }).dead, null);
-  assert.equal(countVotes(g, { [a]: b, [c]: 'skip', [d]: 'skip' }).dead, null);
-});
-
-test('bot hanya ada di ruang latihan, dan ruang latihan tidak bisa dimasuki', () => {
-  for (const kind of ['narrator', 'player']) assert.throws(() => joinRoom(createRoom(kind), 'Tamu'), /latihan/);
-  const room = createRoom('narrator');
-  act(room, host, { type: 'bots', n: 12 });
-  assert.equal(new Set(room.players.map(p => p.name)).size, 12);
-  assert.throws(() => act(room, host, { type: 'bots', n: 13 }));
-  const same = createRoom('player', 'bimo'); act(same, { id: same.players[0].id }, { type: 'bots', n: 12 });
-  assert.equal(new Set(same.players.map(p => p.name.toLowerCase())).size, 12);
-  const real = createRoom();
-  assert.throws(() => act(real, host, { type: 'bots', n: 8 }));
-  for (let i = 0; i < 6; i++) joinRoom(real, 'N' + i);
-  act(real, host, { type: 'deal' });
-  assert.equal(runBots(real, Date.now() + 1e6), false);
+test('ruang biasa tidak punya pemain bawaan', () => {
+  const room = createRoom();
+  assert.equal(room.players.length, 0);
+  assert.throws(() => act(room, host, { type: 'bots', n: 8 }));
 });
 
 for (const kind of ['memori', 'supabase']) test(`${kind}: menutup ruang mengeluarkan semua orang, hanya narator yang bisa`, async () => {
@@ -145,12 +109,4 @@ for (const kind of ['memori', 'supabase']) test(`${kind}: menutup ruang mengelua
     assert.equal((await call('state', { code }, p.token)).status, 404);
     assert.equal((await call('join', { code, name: 'Budi' })).status, 404);
   } finally { fake?.close(); }
-});
-
-test('latihan pemain lewat API: pemainnya bisa menutup ruangnya sendiri', async () => {
-  const call = client(memoryStore()), { code, token } = await call('create', { practice: 'player', name: 'Ayu' });
-  const { view } = await call('state', { code }, token);
-  assert.equal(view.host, false); assert.equal(view.practice, 'player'); assert.equal(view.players[0].name, 'Ayu');
-  assert.equal((await call('act', { code, type: 'go' }, token)).view.phase, 'roles');
-  assert.equal((await call('act', { code, type: 'close' }, token)).view.phase, 'gone');
 });
