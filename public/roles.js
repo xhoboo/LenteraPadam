@@ -36,7 +36,8 @@ export const SETUPS = {
     17: 'DPTJCLKKWWWXRFVMY', 18: 'DPTJCLKKWWWWXRFVMY', 19: 'DPTJCLKKWWWWWXRFVMY', 20: 'DPTJCLKKWWWWWXRFVMYU',
   },
 };
-export const BLOOD_MOON = [5, 8, 11, 14, 17, 20];
+// Tiap 3 pemain, di ukuran yang Gelap-nya paling sedikit dibanding Terang.
+export const BLOOD_MOON = [5, 8, 11, 13, 16, 19];
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 20;
 
