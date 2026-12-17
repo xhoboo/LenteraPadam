@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine.js';
-import { ROLES, POOLS, FAIR, TESTED_MAX, isEvil, deckError, gelapRange, randomSetup, terangChance } from '../public/roles.js';
+import { ROLES, POOLS, FAIR, TESTED_MAX, isEvil, deckError, gelapRange, randomSetup, terangChance, usualGelap } from '../public/roles.js';
 import { TESTED } from '../public/tested.js';
 
 // Id pemain sama dengan huruf karakternya: D, P, X. Karakter ganda: W1, W2, K1, K2.
@@ -55,10 +55,14 @@ test('kedok dan susunan berganti-ganti, termasuk di ukuran yang dulu kedoknya se
     assert(pairs.size >= 4, `${lv} ${n}: kedok cuma ${[...pairs]}`);
     assert(decks.size >= 8, `${lv} ${n}: susunan cuma ${decks.size} macam`);
   }
-  // Jumlah Gelap ikut berubah, setidaknya di sebagian besar ukuran.
+  // Jumlah Gelap ikut berubah, setidaknya di sebagian besar ukuran. usualGelap memakai angka acak tetap, jadi tes ini tidak untung-untungan.
   for (const lv of LEVELS) {
     const varies = [];
-    for (let n = 5; n <= 20; n++) if (new Set(Array.from({ length: 60 }, () => [...randomSetup(n, lv).deck].filter(isEvil).length)).size > 1) varies.push(n);
+    for (let n = 5; n <= 20; n++) {
+      const k = usualGelap(n, lv);
+      assert(k.every(x => gelapRange(n).includes(x)), `${lv} ${n}: ${k}`);
+      if (k.length > 1) varies.push(n);
+    }
     assert(varies.length >= 8, `${lv}: jumlah Gelap hanya berubah di ${varies}`);
   }
 });
