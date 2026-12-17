@@ -145,6 +145,13 @@ test('tombol terakhir malam dikenali', () => {
   assert.deepEqual(last, [false, false, false, true]);
 });
 
+test('garis langkah narator: ke berapa dari berapa', () => {
+  const g = make('DPTSWXR'); E.startNight(g);
+  const seen = []; while (g.phase === 'night') { const p = E.progress(g); seen.push(`${p.at}/${p.of}`); play(g); }
+  assert.deepEqual(seen, ['1/4', '2/4', '3/4', '4/4']);
+  assert.equal(E.progress(g), null);
+});
+
 test('kubu yang mati dibuka, siang maupun malam', () => {
   const g = make('DPTSWXR'); night(g); vote(g, 'R');
   assert.deepEqual(g.result, { executed: 'R', team: 'gelap', revenge: null });

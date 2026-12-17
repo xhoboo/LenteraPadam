@@ -121,16 +121,19 @@ const P = id => V.players.find(p => p.id === id);
 const nm = id => esc(P(id)?.name ?? '?');
 const list = ids => (ids.length > 2 ? `${ids.slice(0, -1).map(nm).join(', ')}, dan ${nm(ids.at(-1))}` : ids.map(nm).join(' dan '));
 const lampSvg = '<svg aria-hidden="true"><use href="#lamp"/></svg>';
+const tileSvg = '<svg aria-hidden="true"><use href="#lamp-s"/></svg>';
 const head = (title, sub = '') => `<div class="head"><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>`;
 const btn = (label, a, o = {}) => `<button class="btn ${o.alt ? 'alt' : ''}" data-act="${a}" ${o.id ? `data-id="${esc(o.id)}"` : ''} ${o.off ? 'disabled' : ''} ${o.on != null ? `aria-pressed="${o.on}"` : ''}>${label}</button>`;
 const team = r => `<span class="${ROLES[r].team}">${isEvil(r) ? 'Gelap' : 'Terang'}</span>`;
 
 // o.pick: nama aksi kalau bisa ditekan. o.on: id terpilih. o.sub: keterangan per pemain.
+// o.x: tidak bisa dipilih, jadi digambar bergaris saja. Yang sudah mati lenteranya padam.
 function dock(ids, o = {}) {
-  return `<div class="dock" ${o.pick ? 'role="group"' : ''}>${ids.map(id => {
-    const p = P(id), sub = o.sub?.(id), cls = `lamp ${p.alive ? '' : 'off'} ${o.presence && !p.online ? 'away' : ''}`;
-    const inner = `${lampSvg}<span class="nm">${nm(id)}</span>${sub ? `<small>${sub}</small>` : ''}`;
-    return o.pick ? `<button class="${cls}" data-act="${o.pick}" data-id="${id}" aria-pressed="${(o.on || []).includes(id)}">${inner}</button>` : `<div class="${cls}">${inner}${p.alive ? '' : '<small>mati</small>'}</div>`;
+  return `<div class="tiles" ${o.pick ? 'role="group"' : ''}>${ids.map(id => {
+    const p = P(id), sub = o.sub ? o.sub(id) : !o.pick && !p.alive ? 'mati' : '';
+    const cls = `tile ${p.alive ? '' : 'off'} ${!o.pick && (o.x || !p.alive) ? 'x' : ''} ${o.presence && !p.online ? 'away' : ''}`;
+    const inner = `${tileSvg}<span class="tx"><span class="nm">${nm(id)}</span>${sub ? `<small>${sub}</small>` : ''}</span>`;
+    return o.pick ? `<button class="${cls}" data-act="${o.pick}" data-id="${id}" aria-pressed="${(o.on || []).includes(id)}">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
   }).join('')}</div>`;
 }
 const everyone = (o = {}) => dock(V.players.map(p => p.id), o);
@@ -141,7 +144,7 @@ const inTeam = t => `Dia berada di ${teamName(t)}.`;
 // Yang bisa diklik di atas. Di bawahnya, supaya narator tidak kehilangan jejak: yang dilarang dan yang sudah mati.
 function picker(s, action) {
   const need = s.count - ui.sel.length, me = s.actors[0], left = V.players.map(p => p.id).filter(id => id !== me && id !== s.banned && !s.targets.includes(id));
-  const part = (title, ids, sub = '') => (ids.length ? `<div class="head"><h2>${title}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}${dock(ids)}</div>` : '');
+  const part = (title, ids, sub = '') => (ids.length ? `<div class="head"><h2>${title}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}${dock(ids, { x: true, sub: () => '' })}</div>` : '');
   const body = dock(s.targets, { pick: 'sel', on: ui.sel, sub: id => (P(id).alive ? '' : 'mati semalam') })
     + part('Dijaga malam lalu', s.banned ? [s.banned] : [], 'Tidak boleh dijaga dua malam berturut-turut.')
     + part('Kubu Gelap', left.filter(id => P(id).alive), 'Tidak bisa dipilih.')
@@ -249,7 +252,8 @@ function hostView() {
       foot: btn('Mulai malam pertama', 'night') };
     case 'night': {
       const gelap = s.k === 'gelap' ? `<ul class="rows">${s.actors.map(id => `<li><b>${nm(id)}</b><span class="end">${ROLES[V.roles[id]].name}</span></li>`).join('')}</ul>` : `<p class="who">${list(s.actors)}</p>`;
-      let body = `<div class="head call"><h1>${STEPS[s.k].title}</h1>${gelap}</div>`, foot = btn(V.last ? 'Mulai sesi siang' : 'Lanjut', 'next');
+      const g = V.progress, prog = g ? `<div class="prog"><div class="ticks" aria-hidden="true">${Array.from({ length: g.of }, (_, i) => `<i class="${i < g.at ? 'd' : ''}"></i>`).join('')}</div><p class="muted">Langkah ${g.at} dari ${g.of}</p></div>` : '';
+      let body = `${prog}<div class="call"><h1>${STEPS[s.k].title}</h1>${gelap}</div>`, foot = btn(V.last ? 'Mulai sesi siang' : 'Lanjut', 'next');
       if (s.k !== 'arwah' && e.cursed && s.type !== 'skip') body += `<p class="muted">Dikutuk arwah malam ini: ${nm(e.cursed)}.</p>`;
       if (s.type === 'skip') body += card(...SKIP[s.why]);
       else if (s.type === 'ghosts') body += `<div class="head"><h2>${Object.keys(s.picks).length} dari ${s.actors.length} arwah sudah memilih di HP-nya</h2>${votes(s.picks)}</div>${curse(s)}`;
@@ -291,13 +295,13 @@ function rolePage(r, decoys) {
     ${decoys?.length ? `<div class="panel"><h2>Kedokmu</h2><p>Karakter Terang ini tidak dimainkan siapa pun, jadi kamu aman mengaku sebagai salah satunya.</p>${decoys.map(d => `<p><b>${ROLES[d].name}.</b> <span class="muted">${ROLES[d].desc}</span></p>`).join('')}</div>` : ''}`;
 }
 function wakeView(s) {
-  const step = STEPS[s.k], title = `<div class="head"><p class="muted">Bangunlah</p><h1>${step.title}</h1></div>`;
-  if (s.type === 'info') return `${title}${s.lines.map(t => `<p class="answer">${esc(t)}</p>`).join('')}`;
+  const step = STEPS[s.k], title = `<div class="head"><p class="muted">Bangunlah</p><h1>${step.title}</h1></div>`, wake = t => `<div class="wake">${t}</div>`;
+  if (s.type === 'info') return wake(`${title}<div class="panel">${s.lines.map(t => `<p class="say">${esc(t)}</p>`).join('')}</div>`);
   if (s.type === 'skip') return s.why === 'kutuk' ? hush('Kamu dikutuk oleh para arwah, kamu tidak bisa menggunakan kekuatanmu.') : hush('Tidurlah');
   if (s.type === 'ghosts') return `${head('Siapa yang kamu kutuk?', 'Pilihanmu rahasia. Yang paling banyak dipilih tidak bisa memakai kekuatannya malam ini. Kalau seri, tidak ada yang kena.')}${dock(s.targets, { pick: 'curse', on: [s.mine] })}`;
-  if (s.done) return s.answer ? `${title}${s.picked.length ? `<p class="muted">${list(s.picked)}</p>` : ''}<p class="answer">${esc(s.answer)}</p><p class="muted">Ingat baik-baik, lalu tidurlah lagi.</p>` : hush('Tidurlah lagi', `Pilihanmu: ${list(s.picked)}.`);
-  if (s.type === 'narrator') return `${title}<p>Tunggu, narator sedang memilihkan 1 teman yang pasti Terang untukmu.</p>`;
-  return `${title}<p class="answer">${step.act}</p>${step.hint ? `<p class="muted">${step.hint}</p>` : ''}${s.banned ? `<p>Tidak boleh ${nm(s.banned)}, karena kamu menjaganya malam lalu.</p>` : ''}${s.immune ? '<p>Arwah mengutukmu, tetapi kamu kebal.</p>' : ''}`;
+  if (s.done) return s.answer ? wake(`${title}<div class="panel">${s.picked.length ? `<p class="muted">${list(s.picked)}</p>` : ''}<p class="answer">${esc(s.answer)}</p></div><p class="muted">Ingat baik-baik, lalu tidurlah lagi.</p>`) : hush('Tidurlah lagi', `Pilihanmu: ${list(s.picked)}.`);
+  if (s.type === 'narrator') return wake(`${title}<p>Tunggu, narator sedang memilihkan 1 teman yang pasti Terang untukmu.</p>`);
+  return wake(`${title}<p class="answer">${step.act}</p>${step.hint ? `<p class="muted">${step.hint}</p>` : ''}${s.banned ? `<p>Tidak boleh ${nm(s.banned)}, karena kamu menjaganya malam lalu.</p>` : ''}${s.immune ? '<p>Arwah mengutukmu, tetapi kamu kebal.</p>' : ''}`);
 }
 function playerView() {
   const me = V.me, s = V.step, bare = true;
@@ -438,13 +442,14 @@ function render() {
 
   const theme = V && ['day', 'vote', 'result'].includes(V.phase) ? 'day' : 'night';
   document.body.dataset.theme = theme;
-  $('meta[name=theme-color]').content = theme === 'day' ? '#e6edec' : '#0f1d25';
+  $('meta[name=theme-color]').content = theme === 'day' ? '#1c1c1e' : '#000000';
+  const phase = v.bare && V && !V.host && { roles: 'Persiapan', night: `Malam ${V.night}`, day: `Siang ${V.night}`, vote: `Siang ${V.night}`, result: `Siang ${V.night}`, end: 'Selesai' }[V.phase];
 
   const claims = (V?.host && V.claims || []).map(id => `<div class="panel warn"><h2>${nm(id)} ingin masuk kembali</h2><p class="muted">Pastikan memang dia orangnya. HP lamanya akan terputus.</p>${btn('Izinkan', 'claimYes', { id })}${btn('Tolak', 'claimNo', { id, alt: true })}</div>`).join('');
   const nav = !V?.host || v.nav === false ? '' : `<nav class="nav">${[['people', 'Pemain'], ['log', 'Catatan'], ['roles', 'Karakter']].map(([k, t]) => `<button data-act="sheet" data-id="${k}">${t}</button>`).join('')}</nav>`;
   app.innerHTML = `<div class="screen" ${ui.sheet ? 'inert' : ''}>
     ${v.bare ? '' : `<div class="top">${V?.practice && !v.back ? backBtn('Keluar') : v.back ? backBtn(v.back) : ''}<b>${v.title}</b><span>${online ? (V.practice ? 'Latihan' : V.host ? (V.phase === 'lobby' ? 'Narator' : `Narator, ${V.code}`) : V.me ? nm(V.me.id) : '') : 'Menyambung ulang'}</span></div>`}
-    <main class="main ${v.cls || ''}">${claims}${V?.practice && V.host && tip() ? `<p class="tip">${tip()}</p>` : ''}${V?.hint?.picks ? `<div class="head"><h2>Yang ditunjuk</h2>${votes(V.hint.picks)}</div>` : ''}${v.body}${v.bare && V && !online ? '<p class="muted">Menyambung ulang</p>' : ''}</main>
+    <main class="main ${v.cls || ''}">${phase ? `<p class="phase">${phase}</p>` : ''}${claims}${V?.practice && V.host && tip() ? `<p class="tip">${tip()}</p>` : ''}${V?.hint?.picks ? `<div class="head"><h2>Yang ditunjuk</h2>${votes(V.hint.picks)}</div>` : ''}${v.body}${v.bare && V && !online ? '<p class="muted">Menyambung ulang</p>' : ''}</main>
     ${v.foot || nav ? `<div class="foot">${v.foot || ''}${nav}</div>` : ''}</div>${sheetHtml()}`;
 
   if ($('.sheet')) $('.sheet').scrollTop = scroll;
