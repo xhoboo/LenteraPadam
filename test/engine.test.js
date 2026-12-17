@@ -102,9 +102,41 @@ test('kutukan arwah: Sang Kelam kebal, yang lain tetap dipanggil tanpa kekuatan'
 test('karakter yang mati atau baru jadi korban tetap dipanggil', () => {
   const g = make('DPTSWXR'); night(g); vote(g, 'P');
   const seen = []; E.startNight(g);
-  while (g.phase === 'night') { seen.push(g.step.k + (g.step.why ? ':' + g.step.why : '')); play(g, { R: ['W1'], X: ['D'] }); }
+  while (g.phase === 'night') {
+    seen.push(g.step.k + (g.step.why ? ':' + g.step.why : '') + (g.step.victim ? ':korban' : ''));
+    if (g.step.k === 'D') { E.pick(g, 'D', ['X', 'T']); assert.equal(g.step.answer, 'Ada Sang Kelam', 'korban tetap mendapat jawaban yang benar'); }
+    play(g, { R: ['W1'], X: ['D'] });
+  }
   assert.deepEqual(seen, ['arwah', 'R', 'P:mati', 'X', 'D:korban']);
   assert.equal(g.announce.dead, 'D');
+});
+
+test('Kaum Gelap saling kenal, tetapi tidak tahu siapa Sang Kelam', () => {
+  const g = make('DPTJCLKKXRFV'); E.startNight(g);
+  assert.equal(g.step.k, 'gelap'); assert.deepEqual(g.step.actors.sort(), ['F', 'R', 'V', 'X']);
+  for (const [id, lines] of Object.entries(g.step.lines)) {
+    const text = lines.join(' ');
+    assert(g.step.actors.filter(o => o !== id).every(o => text.includes(o)), 'semua teman disebut');
+    if (id !== 'X') assert.equal(lines[1], 'Sang Kelam ada di antara kalian, tetapi kamu tidak tahu yang mana.');
+    assert(!text.includes('Sang Kelam adalah'));
+  }
+});
+
+test('Peracun: dari pemain mati, hanya korban malam lalu yang bisa dipilih', () => {
+  const g = make('DPTSWXR'); night(g); vote(g, 'T');
+  night(g, { R: ['W1'], P: ['D'], X: ['S'] }); assert.equal(g.announce.dead, 'S'); vote(g);
+  nightTo(g, 'R');
+  assert(g.step.targets.includes('S') && !g.step.targets.includes('T') && !g.step.targets.includes('R'));
+  E.pick(g, 'R', ['S'], bad); E.advance(g);
+  while (g.step.k !== 'S') play(g);
+  E.pick(g, 'S', ['X', 'D']); assert.equal(g.saksiAnswer.yes, false, 'jawaban Saksi yang diracun terbalik');
+});
+
+test('kutukan arwah seri: tidak ada yang kena', () => {
+  const g = make('DPTSWXR'); night(g); vote(g, 'W1'); night(g, { R: ['D'], X: ['T'] }); vote(g);
+  E.startNight(g); assert.equal(g.step.k, 'arwah');
+  E.ghostPick(g, 'W1', 'D'); E.ghostPick(g, 'T', 'P'); E.advance(g);
+  assert.equal(g.cursed, null);
 });
 
 test('tombol terakhir malam dikenali', () => {

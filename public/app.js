@@ -138,9 +138,15 @@ const everyone = (o = {}) => dock(V.players.map(p => p.id), o);
 const teamName = t => `<span class="${t}">Kubu ${t === 'gelap' ? 'Gelap' : 'Terang'}</span>`;
 const inTeam = t => `Dia berada di ${teamName(t)}.`;
 
+// Yang bisa diklik di atas. Di bawahnya, supaya narator tidak kehilangan jejak: yang dilarang dan yang sudah mati.
 function picker(s, action) {
-  const need = s.count - ui.sel.length;
-  return { body: dock(s.targets, { pick: 'sel', on: ui.sel, sub: id => (P(id).alive ? '' : 'mati') }), foot: btn(need > 0 ? `Pilih ${need} orang${need < s.count ? ' lagi' : ''}` : `Pilih ${list(ui.sel)}`, action, { off: need > 0 }) };
+  const need = s.count - ui.sel.length, me = s.actors[0], left = V.players.map(p => p.id).filter(id => id !== me && id !== s.banned && !s.targets.includes(id));
+  const part = (title, ids, sub = '') => (ids.length ? `<div class="head"><h2>${title}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}${dock(ids)}</div>` : '');
+  const body = dock(s.targets, { pick: 'sel', on: ui.sel, sub: id => (P(id).alive ? '' : 'mati semalam') })
+    + part('Dijaga malam lalu', s.banned ? [s.banned] : [], 'Tidak boleh dijaga dua malam berturut-turut.')
+    + part('Kubu Gelap', left.filter(id => P(id).alive), 'Tidak bisa dipilih.')
+    + part('Sudah mati', left.filter(id => !P(id).alive));
+  return { body, foot: btn(need > 0 ? `Pilih ${need} orang${need < s.count ? ' lagi' : ''}` : `Pilih ${list(ui.sel)}`, action, { off: need > 0 }) };
 }
 // Kabar pagi yang harus diketahui semua orang, selain siapa yang mati.
 function morning(a) {
@@ -196,9 +202,30 @@ const levels = all => `<div class="seg">${[['rendah', 'Rendah'], ['menengah', 'M
 
 const SKIP = {
   mati: ['Sudah mati', 'Panggil saja seperti biasa, tunggu sebentar, lalu lanjut. Dengan begitu pemain lain tidak tahu karakter ini sudah mati.'],
-  korban: ['Korban malam ini', 'Dia baru saja dibunuh, jadi kekuatannya tidak jalan. Panggil saja seperti biasa, lalu lanjut.'],
   kutuk: ['Dikutuk arwah', 'Kekuatannya tidak jalan malam ini, dan HP-nya sudah memberi tahu dia. Tunggu sebentar, lalu lanjut.'],
 };
+const card = (title, text, warn) => `<div class="panel ${warn ? 'warn' : ''}"><h2>${title}</h2><p class="muted">${text}</p></div>`;
+// Keadaan pemain yang sedang dibangunkan, supaya narator tidak perlu mengingatnya sendiri.
+function marks(s, e) {
+  const a = s.actors[0], r = V.roles[a], out = [];
+  if (s.victim) out.push(card('Korban malam ini', 'Dia baru saja dibunuh, jadi kekuatannya tidak berguna. Tetap klik siapa yang dia tunjuk. HP-nya menampilkan hasil seperti biasa, jadi dia belum sadar.', true));
+  if (s.k === 'X' && e.cursed === a) out.push(card('Dikutuk arwah, tetapi kebal', 'Sang Kelam tetap bisa membunuh.'));
+  if (e.poisoned === a) {
+    if ('TC'.includes(r)) out.push(card('Diracun, tetapi kebal', 'Kekuatannya tetap normal.'));
+    else if (!e.poisonBad) out.push(card('Diracun, tetapi racunnya gagal', 'Kekuatannya tetap normal malam ini.'));
+    else out.push(card('Diracun, racunnya aktif', r === 'P' ? 'Penjagaannya tidak berlaku malam ini. Tetap klik seperti biasa.' : 'DJS'.includes(r) ? 'Jawabannya otomatis dibalik. Tetap klik seperti biasa.' : 'Racun tidak memengaruhi kekuatan ini.', true));
+  }
+  return out.join('');
+}
+// Hasil kutukan dari pilihan arwah sejauh ini. Seri berarti tidak ada yang kena.
+function curse(s) {
+  const c = {};
+  Object.values(s.picks).forEach(t => { c[t] = (c[t] || 0) + 1; });
+  if (!Object.keys(c).length) return '';
+  const m = Math.max(...Object.values(c)), top = Object.keys(c).filter(t => c[t] === m), all = Object.keys(s.picks).length === s.actors.length ? '' : 'Sementara: ';
+  if (top.length > 1) return card(`${all ? 'Sementara: s' : 'S'}eri, tidak ada yang dikutuk`, 'Semua pemain yang masih hidup tetap bisa memakai kekuatannya malam ini.');
+  return card(`${all}${nm(top[0])} dikutuk`, V.roles[top[0]] === 'X' ? 'Dia Sang Kelam, jadi kebal. Kekuatannya tetap jalan.' : 'Kekuatannya tidak jalan malam ini sampai siang berakhir.', true);
+}
 function hostView() {
   const n = V.players.length, s = V.step, e = V.effects || {};
   switch (V.phase) {
@@ -221,13 +248,15 @@ function hostView() {
       <div><button class="link" data-act="deal">Acak ulang karakter</button></div>`,
       foot: btn('Mulai malam pertama', 'night') };
     case 'night': {
-      let body = `<div class="head call"><h1>${STEPS[s.k].title}</h1><p class="who">${list(s.actors)}</p></div>`, foot = btn(V.last ? 'Mulai sesi siang' : 'Lanjut', 'next');
-      if (s.type === 'skip') body += `<div class="panel"><h2>${SKIP[s.why][0]}</h2><p class="muted">${SKIP[s.why][1]}</p></div>`;
-      else if (s.type === 'ghosts') body += `<div class="head"><h2>${Object.keys(s.picks).length} dari ${s.actors.length} arwah sudah memilih di HP-nya</h2>${votes(s.picks)}</div>`;
+      const gelap = s.k === 'gelap' ? `<ul class="rows">${s.actors.map(id => `<li><b>${nm(id)}</b><span class="end">${ROLES[V.roles[id]].name}</span></li>`).join('')}</ul>` : `<p class="who">${list(s.actors)}</p>`;
+      let body = `<div class="head call"><h1>${STEPS[s.k].title}</h1>${gelap}</div>`, foot = btn(V.last ? 'Mulai sesi siang' : 'Lanjut', 'next');
+      if (s.k !== 'arwah' && e.cursed && s.type !== 'skip') body += `<p class="muted">Dikutuk arwah malam ini: ${nm(e.cursed)}.</p>`;
+      if (s.type === 'skip') body += card(...SKIP[s.why]);
+      else if (s.type === 'ghosts') body += `<div class="head"><h2>${Object.keys(s.picks).length} dari ${s.actors.length} arwah sudah memilih di HP-nya</h2>${votes(s.picks)}</div>${curse(s)}`;
       else if (s.type !== 'info') {
-        if (s.k === 'X' && e.cursed === s.actors[0]) body += '<p class="muted">Dia dikutuk arwah, tetapi kebal.</p>';
+        body += marks(s, e);
         if (s.done) body += `<div class="panel"><p class="muted">Memilih ${list(s.picked)}</p>${s.answer ? `<p class="answer">${esc(s.answer)}</p>` : ''}${s.detail ? `<p>${esc(s.detail)}</p>` : ''}</div>`;
-        else { const p = picker(s, 'pick'); body += `<div class="head"><h2>${s.type === 'narrator' ? STEPS.C.ask : `Klik ${s.count} orang yang dia tunjuk`}</h2>${s.banned ? `<p class="muted">Tidak boleh ${nm(s.banned)}, dia sudah dijaga malam lalu.</p>` : ''}</div>${p.body}`; foot = p.foot; }
+        else { const p = picker(s, 'pick'); body += `<div class="head"><h2>${s.type === 'narrator' ? STEPS.C.ask : `Klik ${s.count} orang yang dia tunjuk`}</h2></div>${p.body}`; foot = p.foot; }
       }
       return { title: `Malam ${V.night}`, body, foot };
     }
@@ -258,14 +287,13 @@ const hush = (text, sub = '') => `<div class="hush"><p class="big">${text}</p>${
 function rolePage(r, decoys) {
   const R = ROLES[r], row = (h, t) => `<div class="head"><h2>${h}</h2><p>${t}</p></div>`;
   return `<div class="head"><p class="muted">Kamu adalah</p><h1 class="role-name">${R.name}</h1><p>${teamName(R.team)}</p></div>
-    ${row('Kekuatanmu', R.desc)}${row('Kapan kamu bangun', R.when)}${row('Cara memainkannya', R.play)}
-    ${row('Cara menang', R.team === 'terang' ? 'Temukan Sang Kelam dan bunuh dia lewat vote.' : `${r === 'X' ? 'Bertahan hidup' : 'Lindungi Sang Kelam'} sampai Gelap lebih banyak dari Terang, atau pemain hidup tinggal 2.`)}
+    ${row('Kekuatanmu', R.desc)}
     ${decoys?.length ? `<div class="panel"><h2>Kedokmu</h2><p>Karakter Terang ini tidak dimainkan siapa pun, jadi kamu aman mengaku sebagai salah satunya.</p>${decoys.map(d => `<p><b>${ROLES[d].name}.</b> <span class="muted">${ROLES[d].desc}</span></p>`).join('')}</div>` : ''}`;
 }
 function wakeView(s) {
   const step = STEPS[s.k], title = `<div class="head"><p class="muted">Bangunlah</p><h1>${step.title}</h1></div>`;
   if (s.type === 'info') return `${title}${s.lines.map(t => `<p class="answer">${esc(t)}</p>`).join('')}`;
-  if (s.type === 'skip') return s.why === 'kutuk' ? hush('Kamu dikutuk oleh para arwah, kamu tidak bisa menggunakan kekuatanmu.') : s.why === 'korban' ? hush('Lenteramu padam malam ini.', 'Jangan bersuara. Tidurlah lagi.') : hush('Tidurlah');
+  if (s.type === 'skip') return s.why === 'kutuk' ? hush('Kamu dikutuk oleh para arwah, kamu tidak bisa menggunakan kekuatanmu.') : hush('Tidurlah');
   if (s.type === 'ghosts') return `${head('Siapa yang kamu kutuk?', 'Pilihanmu rahasia. Yang paling banyak dipilih tidak bisa memakai kekuatannya malam ini. Kalau seri, tidak ada yang kena.')}${dock(s.targets, { pick: 'curse', on: [s.mine] })}`;
   if (s.done) return s.answer ? `${title}${s.picked.length ? `<p class="muted">${list(s.picked)}</p>` : ''}<p class="answer">${esc(s.answer)}</p><p class="muted">Ingat baik-baik, lalu tidurlah lagi.</p>` : hush('Tidurlah lagi', `Pilihanmu: ${list(s.picked)}.`);
   if (s.type === 'narrator') return `${title}<p>Tunggu, narator sedang memilihkan 1 teman yang pasti Terang untukmu.</p>`;
@@ -345,7 +373,7 @@ const sheets = {
   },
   log: () => ['Catatan', `<ul class="rows">${[...V.log].reverse().map(l => `<li><span class="stack"><span class="muted">${l.day ? 'Siang' : 'Malam'} ${l.night}</span><span>${esc(l.text)}</span></span></li>`).join('') || '<li class="muted">Belum ada kejadian.</li>'}</ul>`],
   people: () => {
-    const e = V.effects || {}, tags = id => [!P(id).alive && 'mati', V.ghostVotes?.includes(id) && 'punya 1 suara', e.cursed === id && 'dikutuk', e.poisoned === id && `diracuni (${e.poisonBad ? 'gagal' : 'normal'})`, e.muted === id && 'dibungkam', e.slandered === id && 'difitnah', e.guard === id && 'dijaga', e.saksi === id && 'Saksi bangun malam nanti', !P(id).online && 'terputus'].filter(Boolean).join(', ');
+    const e = V.effects || {}, tags = id => [!P(id).alive && 'mati', V.ghostVotes?.includes(id) && 'punya 1 suara', e.cursed === id && 'dikutuk', e.poisoned === id && `diracun (racun ${e.poisonBad ? 'aktif' : 'gagal'})`, e.muted === id && 'dibungkam', e.slandered === id && 'difitnah', e.guard === id && 'dijaga', e.saksi === id && 'Saksi bangun malam nanti', !P(id).online && 'terputus'].filter(Boolean).join(', ');
     return ['Pemain', `<p class="muted">Ada yang lupa karakternya? Klik namanya.</p><ul class="rows">${V.players.map(p => `<li class="person"><button data-act="who" data-id="${p.id}" aria-expanded="${ui.who === p.id}"><span class="stack"><b>${esc(p.name)}</b>${tags(p.id) ? `<span class="muted">${tags(p.id)}</span>` : ''}</span><span class="end">${ROLES[V.roles[p.id]].name}, ${team(V.roles[p.id])}</span></button>${ui.who === p.id ? btn(`Tampilkan di HP ${esc(p.name)} (15 detik)`, 'show', { alt: true, id: p.id }) : ''}</li>`).join('')}</ul>
     ${V.decoys.length ? `<p class="muted">Kedok Sang Kelam: ${V.decoys.map(r => ROLES[r].name).join(' dan ')}.</p>` : ''}
     ${ui.sure ? `<div class="panel warn"><h2>Akhiri game ini?</h2><p>Semua kembali ke ruang tunggu dan game ini hilang.</p>${btn('Akhiri game', 'lobby', { alt: true })}</div>` : '<div><button class="link danger" data-act="sure">Akhiri game</button></div>'}`];
