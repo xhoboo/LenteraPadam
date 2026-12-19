@@ -66,6 +66,8 @@ export const TEAMS = {
 };
 
 export const isEvil = r => ROLES[r].team === 'gelap';
+// Karakter yang bangun mulai malam kedua. Ini juga yang dianggap "bangun" oleh Pemburu Jejak.
+export const WAKES = 'DPJXRMF';
 
 // ---------- Susunan acak yang seimbang ----------
 // Karakter yang bisa keluar di tiap level. Si Kembar selalu sepasang, Warga dan Antek boleh banyak.

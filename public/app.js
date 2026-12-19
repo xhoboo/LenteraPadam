@@ -1,4 +1,4 @@
-import { ROLES, TEAMS, STEPS, POOLS, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest, usualGelap, randomSetup, terangChance } from './roles.js';
+import { ROLES, TEAMS, STEPS, WAKES, POOLS, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest, usualGelap, randomSetup, terangChance } from './roles.js';
 import { listen } from './live.js';
 
 const $ = s => document.querySelector(s);
@@ -253,6 +253,15 @@ function marks(s, e) {
   }
   return out.join('');
 }
+// Pemburu Jejak bangun paling akhir, jadi semua yang bangun malam ini sudah dipanggil.
+// Daftarnya sama dengan yang dipakai server untuk menjawab: pemain hidup yang karakternya bangun mulai malam 2.
+function tracks(s, e) {
+  const me = s.actors[0], up = V.players.filter(p => p.alive && p.id !== me && WAKES.includes(V.roles[p.id]));
+  const flipped = e.poisoned === me && e.poisonBad;
+  return `<div class="panel ${flipped ? 'warn' : ''}"><h2>Yang bangun malam ini</h2>
+    ${up.length ? `<ul class="rows">${up.map(p => `<li><b>${esc(p.name)}</b><span class="end">${ROLES[V.roles[p.id]].name}</span></li>`).join('')}</ul><p class="muted">Selain mereka, semua tidur.</p>` : '<p class="muted">Tidak ada. Semua yang lain tidur.</p>'}
+    ${flipped ? '<p>Racun aktif: jawaban di HP Pemburu Jejak malam ini <b>kebalikan</b> dari daftar ini. Itu memang disengaja.</p>' : ''}</div>`;
+}
 // Hasil kutukan dari pilihan arwah sejauh ini. Seri berarti tidak ada yang kena.
 function curse(s) {
   const c = {};
@@ -290,6 +299,7 @@ function hostView() {
       else if (s.type === 'ghosts') body += `<div class="head"><h2>${Object.keys(s.picks).length} dari ${s.actors.length} arwah sudah memilih di HP-nya</h2>${votes(s.picks)}</div>${curse(s)}`;
       else if (s.type !== 'info') {
         body += marks(s, e);
+        if (s.k === 'J') body += tracks(s, e);
         if (s.done) body += `<div class="panel"><p class="muted">Memilih ${list(s.picked)}</p>${s.answer ? `<p class="answer">${esc(s.answer)}</p>` : ''}${s.detail ? `<p>${esc(s.detail)}</p>` : ''}</div>`;
         else { const p = picker(s, 'pick'); body += `<div class="head"><h2>${s.type === 'narrator' ? STEPS.C.ask : `Klik ${s.count} orang yang dia tunjuk`}</h2></div>${p.body}`; foot = p.foot; }
       }
