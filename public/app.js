@@ -1,4 +1,4 @@
-import { ROLES, STEPS, POOLS, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest, usualGelap, randomSetup, terangChance } from './roles.js';
+import { ROLES, TEAMS, STEPS, POOLS, MIN_PLAYERS, MAX_PLAYERS, MANY, isEvil, countRoles, deckError, deckWarnings, fillRest, usualGelap, randomSetup, terangChance } from './roles.js';
 import { listen } from './live.js';
 
 const $ = s => document.querySelector(s);
@@ -215,7 +215,17 @@ function home() {
       <button class="btn">Masuk</button>
     </form>
     ${btn('Buat ruang sebagai narator', 'create', { alt: true })}
-    <div style="text-align:center"><button class="link" data-act="sheet" data-id="rules">Cara main</button></div>`, cls: 'home', bare: true };
+    <div style="text-align:center"><button class="link" data-act="sheet" data-id="rules">Cara main</button></div>
+    ${learn()}`, cls: 'home', bare: true };
+}
+// Penjelasan singkat semua karakter di halaman awal. Versi lengkapnya di /karakter.
+function learn() {
+  return `<section class="learn" aria-labelledby="learn-h">
+    <div class="head"><h2 id="learn-h" class="disp">Kenali karakternya</h2><p class="muted">Tiap pemain diam-diam mendapat 1 karakter. Tidak semua karakter dipakai di tiap game.</p></div>
+    <a class="btn alt" href="/karakter">Pelajari karakter lebih lengkap</a>
+    ${['terang', 'gelap'].map(t => `<div class="head"><h2 class="${t}">Kubu ${TEAMS[t].name}</h2><p class="muted">${TEAMS[t].who} ${TEAMS[t].win}</p>
+      <ul class="rows">${Object.values(ROLES).filter(r => r.team === t).map(r => `<li><span class="stack"><b>${r.name}</b><span class="muted">${r.brief}</span></span></li>`).join('')}</ul></div>`).join('')}
+  </section>`;
 }
 const names = deck => Object.entries(countRoles(deck)).map(([r, k]) => ROLES[r].name + (k > 1 ? ` ×${k}` : '')).join(', ');
 // Yang bisa keluar di level acak, untuk ruang tunggu narator.

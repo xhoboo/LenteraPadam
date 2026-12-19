@@ -166,3 +166,22 @@ form { display: grid; gap: 1rem; }
 .rows > li.person { display: grid; grid-template-columns: 1fr; gap: .25rem; padding: 0; }
 .person > button:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; width: 100%; min-height: 2.75rem; padding: .625rem 0; border: 0; background: none; text-align: left; }
 .person .btn { margin-bottom: .75rem; font-size: 1rem; min-height: 2.75rem; }
+
+/* Halaman awal: penjelasan singkat karakter di bawah form */
+a.btn, a.back, .seg a { text-decoration: none; }
+.learn { display: grid; gap: 1.5rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.learn .disp { font-size: 1.375rem; }
+.learn .rows .muted { font-size: .9375rem; line-height: 1.4; }
+
+/* Halaman /karakter */
+.seg a { display: grid; place-items: center; min-height: 2.75rem; padding: 0 .25rem; border-radius: .625rem; color: var(--text); font-size: .9375rem; }
+#guide > section { gap: .75rem; scroll-margin-top: 1rem; }
+#guide h2.disp { font-size: 1.375rem; }
+.card { background: var(--surface); border-radius: 1rem; padding: 1rem 1.125rem; display: grid; gap: .5rem; }
+.card h3 { margin: 0; font-size: 1.25rem; line-height: 1.2; }
+.card h3 .muted { font: 400 .875rem Inter, system-ui, sans-serif; letter-spacing: 0; }
+.card .lead { font-size: 1.0625rem; line-height: 1.45; }
+.card .muted { font-size: .9375rem; line-height: 1.45; }
+.card .muted b { color: var(--text); font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: .375rem; }
+.tags span { padding: .125rem .5rem; border-radius: .375rem; background: var(--raise); color: var(--muted); font-size: .8125rem; }
