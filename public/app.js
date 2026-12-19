@@ -244,24 +244,22 @@ const card = (title, text, warn) => `<div class="panel ${warn ? 'warn' : ''}"><h
 // Keadaan pemain yang sedang dibangunkan, supaya narator tidak perlu mengingatnya sendiri.
 function marks(s, e) {
   const a = s.actors[0], r = V.roles[a], out = [];
-  if (s.victim) out.push(card('Korban malam ini', `Dia baru saja dibunuh, jadi kekuatannya tidak berguna. Tetap klik siapa yang dia tunjuk. ${s.k === 'J' ? 'Beri isyaratnya seperti biasa' : 'HP-nya menampilkan hasil seperti biasa'}, jadi dia belum sadar.`, true));
+  if (s.victim) out.push(card('Korban malam ini', `Dia baru saja dibunuh, jadi kekuatannya tidak berguna. Tetap klik siapa yang dia tunjuk. ${s.k === 'J' ? 'Beri tahu jawabannya seperti biasa' : 'HP-nya menampilkan hasil seperti biasa'}, jadi dia belum sadar.`, true));
   if (s.k === 'X' && e.cursed === a) out.push(card('Dikutuk arwah, tetapi kebal', 'Sang Kelam tetap bisa membunuh.'));
   if (e.poisoned === a) {
     if ('TC'.includes(r)) out.push(card('Diracun, tetapi kebal', 'Kekuatannya tetap normal.'));
     else if (!e.poisonBad) out.push(card('Diracun, tetapi racunnya gagal', 'Kekuatannya tetap normal malam ini.'));
-    else out.push(card('Diracun, racunnya aktif', r === 'P' ? 'Penjagaannya tidak berlaku malam ini. Tetap klik seperti biasa.' : 'DJS'.includes(r) ? 'Jawabannya otomatis dibalik. Tetap klik seperti biasa.' : 'Racun tidak memengaruhi kekuatan ini.', true));
+    else out.push(card('Diracun, racunnya aktif', r === 'P' ? 'Penjagaannya tidak berlaku malam ini. Tetap klik seperti biasa.' : r === 'J' ? 'Beri tahu jawaban kebalikan dari daftar di bawah.' : 'DJS'.includes(r) ? 'Jawabannya otomatis dibalik. Tetap klik seperti biasa.' : 'Racun tidak memengaruhi kekuatan ini.', true));
   }
   return out.join('');
 }
-// Jawaban Pemburu Jejak tidak tampil di HP-nya. Narator menyampaikannya dengan isyarat jempol.
+// Jawaban Pemburu Jejak tidak tampil di HP-nya. Narator menyampaikannya langsung.
 // Pemburu Jejak bangun paling akhir, jadi semua yang bangun malam ini sudah dipanggil.
 // Daftarnya sama dengan yang dipakai server untuk menjawab: pemain hidup yang karakternya bangun mulai malam 2.
-function tracks(s, e) {
+function tracks(s) {
   const me = s.actors[0], up = V.players.filter(p => p.alive && p.id !== me && WAKES.includes(V.roles[p.id]));
-  const flipped = e.poisoned === me && e.poisonBad;
-  return `<div class="panel ${flipped ? 'warn' : ''}"><h2>Yang bangun malam ini</h2>
-    ${up.length ? `<ul class="rows">${up.map(p => `<li><b>${esc(p.name)}</b><span class="end">${ROLES[V.roles[p.id]].name}</span></li>`).join('')}</ul><p class="muted">Selain mereka, semua tidur.</p>` : '<p class="muted">Tidak ada. Semua yang lain tidur.</p>'}
-    ${flipped ? '<p>Racun aktif: isyarat untuk Pemburu Jejak malam ini <b>kebalikan</b> dari daftar ini. Itu memang disengaja, jadi ikuti isyarat yang muncul sesudah kamu mengklik.</p>' : ''}</div>`;
+  return `<div class="panel"><h2>Yang bangun malam ini</h2>
+    ${up.length ? `<ul class="rows">${up.map(p => `<li><b>${esc(p.name)}</b><span class="end">${ROLES[V.roles[p.id]].name}</span></li>`).join('')}</ul><p class="muted">Selain mereka, semua tidur.</p>` : '<p class="muted">Tidak ada. Semua yang lain tidur.</p>'}</div>`;
 }
 // Hasil kutukan dari pilihan arwah sejauh ini. Seri berarti tidak ada yang kena.
 function curse(s) {
@@ -299,10 +297,10 @@ function hostView() {
       if (s.type === 'skip') body += card(...SKIP[s.why]);
       else if (s.type === 'ghosts') body += `<div class="head"><h2>${Object.keys(s.picks).length} dari ${s.actors.length} arwah sudah memilih di HP-nya</h2>${votes(s.picks)}</div>${curse(s)}`;
       else if (s.type !== 'info') {
-        // Sesudah Pemburu Jejak menunjuk, isyarat yang harus diberikan narator tampil paling atas.
-        if (s.done && s.k === 'J') body += `<div class="panel"><p class="muted">Memilih ${list(s.picked)}. Beri isyarat ke Pemburu Jejak, tanpa suara:</p><p class="answer">${s.answer === 'Dia bangun' ? 'Jempol ke atas' : 'Jempol ke bawah'}</p><p>${esc(s.answer)}${s.detail ? `. ${esc(s.detail)}` : ''}</p></div>`;
+        // Jawaban Pemburu Jejak tidak ditampilkan. Narator membacanya sendiri dari daftar yang bangun.
+        if (s.done && s.k === 'J') body += `<div class="panel"><p class="muted">Memilih ${list(s.picked)}</p></div>`;
         body += marks(s, e);
-        if (s.k === 'J') body += tracks(s, e);
+        if (s.k === 'J') body += tracks(s);
         if (s.done) { if (s.k !== 'J') body += `<div class="panel"><p class="muted">Memilih ${list(s.picked)}</p>${s.answer ? `<p class="answer">${esc(s.answer)}</p>` : ''}${s.detail ? `<p>${esc(s.detail)}</p>` : ''}</div>`; }
         else { const p = picker(s, 'pick'); body += `<div class="head"><h2>${s.type === 'narrator' ? STEPS.C.ask : `Klik ${s.count} orang yang dia tunjuk`}</h2></div>${p.body}`; foot = p.foot; }
       }
@@ -343,7 +341,7 @@ function wakeView(s) {
   if (s.type === 'info') return wake(`${title}<div class="panel">${s.lines.map(t => `<p class="say">${esc(t)}</p>`).join('')}</div>`);
   if (s.type === 'skip') return s.why === 'kutuk' ? hush('Kamu dikutuk oleh para arwah, kamu tidak bisa menggunakan kekuatanmu.') : hush('Tidurlah');
   if (s.type === 'ghosts') return `${head('Siapa yang kamu kutuk?', 'Pilihanmu rahasia. Yang paling banyak dipilih tidak bisa memakai kekuatannya malam ini. Kalau seri, tidak ada yang kena.')}${dock(s.targets, { pick: 'curse', on: [s.mine] })}`;
-  if (s.done && s.k === 'J') return wake(`${title}<div class="panel"><p class="muted">${list(s.picked)}</p><p class="say">Lihat narator.</p><p>Jempol ke atas: dia bangun malam ini.<br>Jempol ke bawah: dia tidur.</p></div><p class="muted">Ingat baik-baik, lalu tidurlah lagi.</p>`);
+  if (s.done && s.k === 'J') return hush('Lihat narator');
   if (s.done) return s.answer ? wake(`${title}<div class="panel">${s.picked.length ? `<p class="muted">${list(s.picked)}</p>` : ''}<p class="answer">${esc(s.answer)}</p></div><p class="muted">Ingat baik-baik, lalu tidurlah lagi.</p>`) : hush('Tidurlah lagi', `Pilihanmu: ${list(s.picked)}.`);
   if (s.type === 'narrator') return wake(`${title}<p>Tunggu, narator sedang memilihkan 1 teman yang pasti Terang untukmu.</p>`);
   return wake(`${title}<p class="answer">${step.act}</p>${step.hint ? `<p class="muted">${step.hint}</p>` : ''}${s.banned ? `<p>Tidak boleh ${nm(s.banned)}, karena kamu menjaganya malam lalu.</p>` : ''}${s.immune ? '<p>Arwah mengutukmu, tetapi kamu kebal.</p>' : ''}`);

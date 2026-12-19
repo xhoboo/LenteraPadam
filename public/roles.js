@@ -18,8 +18,8 @@ export const ROLES = {
   S: { name: 'Saksi', team: 'terang', wake: 'Semalam setelah mati', desc: 'Kalau kamu mati di malam hari, malam berikutnya kamu memilih 2 pemain. Paginya seluruh kota tahu apakah Sang Kelam ada di antara mereka.',
     brief: 'Kalau dibunuh di malam hari, malam berikutnya dia menunjuk 2 orang. Paginya semua orang tahu apakah Sang Kelam ada di antara mereka.',
     tip: 'Selama hidup kamu tidak bangun. Kekuatanmu muncul hanya kalau kamu dibunuh Sang Kelam, bukan kalau mati karena vote.' },
-  J: { name: 'Pemburu Jejak', team: 'terang', wake: 'Mulai malam 2', desc: 'Pilih 1 pemain. Narator memberi isyarat apakah karakternya bangun malam itu: jempol ke atas berarti bangun, jempol ke bawah berarti tidur.',
-    brief: 'Mulai malam 2, membuntuti 1 orang. Narator memberi isyarat apakah orang itu bangun malam itu.',
+  J: { name: 'Pemburu Jejak', team: 'terang', wake: 'Mulai malam 2', desc: 'Pilih 1 pemain. Narator memberi tahumu langsung apakah karakternya bangun malam itu.',
+    brief: 'Mulai malam 2, membuntuti 1 orang. Narator memberi tahunya langsung apakah orang itu bangun malam itu.',
     tip: 'Yang bangun belum tentu jahat, karena Dukun dan Penjaga Pintu juga bangun. Tetapi yang mengaku Warga lalu ketahuan bangun patut dicurigai.' },
   B: { name: 'Pandai Besi', team: 'terang', wake: 'Tidak bangun', desc: 'Sang Kelam tidak bisa membunuhmu.',
     brief: 'Tidak bangun di malam hari, tetapi tidak bisa dibunuh Sang Kelam.',
@@ -258,5 +258,5 @@ export const STEPS = {
   X: { title: 'Sang Kelam', act: 'Tunjuk 1 orang untuk dibunuh.', count: 1 },
   S: { title: 'Saksi', act: 'Tunjuk 2 orang.', hint: 'Siang nanti seluruh kota tahu apakah Sang Kelam ada di antara mereka.', count: 2 },
   D: { title: 'Dukun', act: 'Tunjuk 2 orang.', hint: 'Kamu akan tahu apakah Sang Kelam ada di antara mereka.', count: 2 },
-  J: { title: 'Pemburu Jejak', act: 'Tunjuk 1 orang untuk diikuti.', hint: 'Lihat narator: jempol ke atas berarti dia bangun malam ini, jempol ke bawah berarti dia tidur.', count: 1 },
+  J: { title: 'Pemburu Jejak', act: 'Tunjuk 1 orang untuk diikuti.', hint: 'Kamu akan tahu apakah karakternya bangun malam ini.', count: 1 },
 };

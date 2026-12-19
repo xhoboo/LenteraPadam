@@ -61,7 +61,7 @@ Melihat semua layar sekaligus: buka `/debug` (misalnya https://lenterapadam.verc
 1. Narator menekan **Buat ruang sebagai narator**, lalu membagikan kode 4 huruf.
 2. Pemain memasukkan kode dan nama, membaca daftar karakter, lalu menekan **Siap**.
 3. Narator memilih level, atau **Atur sendiri** untuk menentukan jumlah pemain dan karakternya. Lalu **Bagikan karakter**.
-4. Malam: narator memanggil karakter yang tampil di layarnya dan mengklik orang yang ditunjuk pemain itu. Jawabannya muncul di HP pemain, kecuali Pemburu Jejak: narator memberi isyarat jempol ke atas (bangun) atau ke bawah (tidur).
+4. Malam: narator memanggil karakter yang tampil di layarnya dan mengklik orang yang ditunjuk pemain itu. Jawabannya muncul di HP pemain, kecuali Pemburu Jejak: narator menyampaikan jawabannya langsung.
 5. Siang: semua HP menampilkan siapa yang mati dan kubunya. Setelah debat, narator membuka vote, menghitung, lalu mengklik siapa yang mati.
 
 Pemain tidak menekan apa pun selama permainan, kecuali arwah yang memilih kutukan. Kalau ada yang lupa karakternya, narator membuka **Pemain**, lalu mengklik namanya.
