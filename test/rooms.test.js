@@ -33,7 +33,7 @@ test('pemain tidak pernah menerima rahasia orang lain', () => {
       else if (g.phase === 'vote') act(room, host, { type: 'execute', id: any(g.ids.filter(i => g.p[i].alive)) });
       else {
         const s = g.step, ids = s.targets && [...s.targets].sort(() => Math.random() - 0.5).slice(0, s.count);
-        if (['pick', 'narrator'].includes(s.type)) { assert.throws(() => act(room, { id: s.actors[0] }, { type: 'pick', ids })); act(room, host, { type: 'pick', ids }); }
+        if (['pick', 'narrator'].includes(s.type)) { assert.throws(() => act(room, { id: s.actors[0] }, { type: 'pick', ids })); act(room, host, { type: 'pick', ids }); if (s.k === 'J') assert(!viewFor(room, { id: s.actors[0] }).step.answer, 'jawaban Pemburu Jejak bocor ke HP-nya'); }
         if (s.type === 'ghosts') s.actors.forEach(a => act(room, { id: a }, { type: 'curse', id: any(s.targets) }));
         act(room, host, { type: 'next' });
       }
