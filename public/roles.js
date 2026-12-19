@@ -5,7 +5,7 @@ import { TESTED } from './tested.js';
 export const ROLES = {
   D: { name: 'Dukun', team: 'terang', wake: 'Tiap malam', desc: 'Pilih 2 pemain. Kamu tahu apakah Sang Kelam ada di antara mereka.',
     brief: 'Tiap malam menunjuk 2 orang, lalu tahu apakah Sang Kelam ada di antara mereka.',
-    tip: 'Paling ditakuti Gelap. Hati-hati: Bayangan Kelam ikut terbaca sebagai Sang Kelam, dan Musang bisa menyembunyikan Sang Kelam.' },
+    tip: 'Paling ditakuti Gelap. Hati-hati: Bayangan Kelam ikut terbaca sebagai Sang Kelam, dan Musang bisa menyembunyikan Sang Kelam. Kalau kamu dibunuh malam itu, narator memberi isyarat bahwa kamu sudah mati, dan kamu tidak mendapat jawaban.' },
   P: { name: 'Penjaga Pintu', team: 'terang', wake: 'Mulai malam 2', desc: 'Pilih 1 pemain, tidak boleh sama dua malam berturut-turut. Sang Kelam tidak bisa membunuhnya malam itu.',
     brief: 'Mulai malam 2, melindungi 1 orang supaya tidak bisa dibunuh Sang Kelam malam itu.',
     tip: 'Tidak bisa menjaga diri sendiri, dan tidak boleh menjaga orang yang sama dua malam berturut-turut.' },

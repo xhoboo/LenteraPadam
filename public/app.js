@@ -245,7 +245,6 @@ const card = (title, text, warn) => `<div class="panel ${warn ? 'warn' : ''}"><h
 // Keadaan pemain yang sedang dibangunkan, supaya narator tidak perlu mengingatnya sendiri.
 function marks(s, e) {
   const a = s.actors[0], r = V.roles[a], out = [];
-  if (s.victim) out.push(card('Korban malam ini', 'Dia baru saja dibunuh, jadi kekuatannya tidak berguna. Tetap klik siapa yang dia tunjuk. HP-nya menampilkan hasil seperti biasa, jadi dia belum sadar.', true));
   if (s.k === 'X' && e.cursed === a) out.push(card('Dikutuk arwah, tetapi kebal', 'Sang Kelam tetap bisa membunuh.'));
   if (e.poisoned === a) {
     if ('TC'.includes(r)) out.push(card('Diracun, tetapi kebal', 'Kekuatannya tetap normal.'));

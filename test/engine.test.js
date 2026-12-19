@@ -180,16 +180,19 @@ test('kutukan arwah: Sang Kelam kebal, yang lain tetap dipanggil tanpa kekuatan'
   E.advance(g); assert.equal(g.step.k, 'P'); assert.equal(g.poisoned, null);
 });
 
-test('karakter yang mati atau baru jadi korban tetap dipanggil', () => {
+test('karakter yang mati atau baru jadi korban tetap dipanggil, korban tanpa jawaban', () => {
   const g = make('DPTSWXR'); night(g); vote(g, 'P');
   const seen = []; E.startNight(g);
   while (g.phase === 'night') {
-    seen.push(g.step.k + (g.step.why ? ':' + g.step.why : '') + (g.step.victim ? ':korban' : ''));
-    if (g.step.k === 'D') { E.pick(g, 'D', ['X', 'T']); assert.equal(g.step.answer, 'Ada Sang Kelam', 'korban tetap mendapat jawaban yang benar'); }
+    seen.push(g.step.k + (g.step.why ? ':' + g.step.why : ''));
+    if (g.step.k === 'D') { assert.equal(g.step.type, 'skip'); assert.throws(() => E.pick(g, 'D', ['X', 'T']), 'Dukun yang jadi korban tidak memilih'); }
     play(g, { R: ['W1'], X: ['D'] });
   }
   assert.deepEqual(seen, ['arwah', 'R', 'P:mati', 'X', 'D:korban']);
   assert.equal(g.announce.dead, 'D');
+  // Malam Merah: Dukun bangun sesudah Sang Kelam sejak malam 1.
+  const red = make('DPTWWXR', true); nightTo(red, 'D', { P: ['T'], X: ['D'] });
+  assert.equal(red.step.why, 'korban');
 });
 
 test('Kaum Gelap saling kenal, tetapi tidak tahu siapa Sang Kelam', () => {
