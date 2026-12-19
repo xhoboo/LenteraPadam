@@ -203,6 +203,21 @@ test('Kaum Gelap saling kenal, tetapi tidak tahu siapa Sang Kelam', () => {
   }
 });
 
+test('Pemburu Jejak yang jadi korban malam ini tidak mendapat jawaban', () => {
+  const g = make('DPJWWXR');
+  night(g, { X: ['W1'] }); vote(g);
+  nightTo(g, 'J', { X: ['J'] });
+  assert.equal(g.step.type, 'skip'); assert.equal(g.step.why, 'korban');
+  assert(!('answer' in g.step)); assert.throws(() => E.pick(g, 'J', ['X']));
+  // Dikutuk sekaligus dibunuh: tetap diberi tahu sebagai korban.
+  const h = make('DPJWWXR');
+  night(h); vote(h, 'W1');
+  E.startNight(h); E.ghostPick(h, 'W1', 'J'); E.advance(h);
+  for (let i = 0; h.step.k !== 'J'; i++) { assert(i < 30); play(h, { X: ['J'] }); }
+  assert.equal(h.step.why, 'korban');
+  E.advance(h); assert.equal(h.phase, 'day'); assert.equal(h.announce.dead, 'J');
+});
+
 test('Peracun: dari pemain mati, hanya korban malam lalu yang bisa dipilih', () => {
   const g = make('DPTSWXR'); night(g); vote(g, 'T');
   night(g, { R: ['W1'], P: ['D'], X: ['S'] }); assert.equal(g.announce.dead, 'S'); vote(g);

@@ -20,7 +20,7 @@ export const ROLES = {
     tip: 'Selama hidup kamu tidak bangun. Kekuatanmu muncul hanya kalau kamu dibunuh Sang Kelam, bukan kalau mati karena vote.' },
   J: { name: 'Pemburu Jejak', team: 'terang', wake: 'Mulai malam 2', desc: 'Pilih 1 pemain. Narator memberi tahumu langsung apakah karakternya bangun malam itu.',
     brief: 'Mulai malam 2, membuntuti 1 orang. Narator memberi tahunya langsung apakah orang itu bangun malam itu.',
-    tip: 'Yang bangun belum tentu jahat, karena Dukun dan Penjaga Pintu juga bangun. Tetapi yang mengaku Warga lalu ketahuan bangun patut dicurigai.' },
+    tip: 'Yang bangun belum tentu jahat, karena Dukun dan Penjaga Pintu juga bangun. Tetapi yang mengaku Warga lalu ketahuan bangun patut dicurigai. Kalau kamu dibunuh malam itu, narator memberi isyarat bahwa kamu sudah mati, dan kamu tidak mendapat jawaban.' },
   B: { name: 'Pandai Besi', team: 'terang', wake: 'Tidak bangun', desc: 'Sang Kelam tidak bisa membunuhmu.',
     brief: 'Tidak bangun di malam hari, tetapi tidak bisa dibunuh Sang Kelam.',
     tip: 'Kebalmu hilang kalau malam itu kamu dikutuk arwah atau racunnya bekerja padamu.' },

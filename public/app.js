@@ -238,13 +238,14 @@ const levels = all => `<div class="seg">${[['rendah', 'Rendah'], ['menengah', 'M
 
 const SKIP = {
   mati: ['Sudah mati', 'Panggil saja seperti biasa, tunggu sebentar, lalu lanjut. Dengan begitu pemain lain tidak tahu karakter ini sudah mati.'],
+  korban: ['Korban malam ini', 'Dia baru saja dibunuh Sang Kelam. Beri tahu dia dengan isyarat bahwa dia sudah mati. Kekuatannya tidak jalan, jadi tidak ada yang perlu diklik.'],
   kutuk: ['Dikutuk arwah', 'Kekuatannya tidak jalan malam ini, dan HP-nya sudah memberi tahu dia. Tunggu sebentar, lalu lanjut.'],
 };
 const card = (title, text, warn) => `<div class="panel ${warn ? 'warn' : ''}"><h2>${title}</h2><p class="muted">${text}</p></div>`;
 // Keadaan pemain yang sedang dibangunkan, supaya narator tidak perlu mengingatnya sendiri.
 function marks(s, e) {
   const a = s.actors[0], r = V.roles[a], out = [];
-  if (s.victim) out.push(card('Korban malam ini', `Dia baru saja dibunuh, jadi kekuatannya tidak berguna. Tetap klik siapa yang dia tunjuk. ${s.k === 'J' ? 'Beri tahu jawabannya seperti biasa' : 'HP-nya menampilkan hasil seperti biasa'}, jadi dia belum sadar.`, true));
+  if (s.victim) out.push(card('Korban malam ini', 'Dia baru saja dibunuh, jadi kekuatannya tidak berguna. Tetap klik siapa yang dia tunjuk. HP-nya menampilkan hasil seperti biasa, jadi dia belum sadar.', true));
   if (s.k === 'X' && e.cursed === a) out.push(card('Dikutuk arwah, tetapi kebal', 'Sang Kelam tetap bisa membunuh.'));
   if (e.poisoned === a) {
     if ('TC'.includes(r)) out.push(card('Diracun, tetapi kebal', 'Kekuatannya tetap normal.'));
@@ -339,6 +340,7 @@ function rolePage(r, decoys) {
 function wakeView(s) {
   const step = STEPS[s.k], title = `<div class="head"><p class="muted">Bangunlah</p><h1>${step.title}</h1></div>`, wake = t => `<div class="wake">${t}</div>`;
   if (s.type === 'info') return wake(`${title}<div class="panel">${s.lines.map(t => `<p class="say">${esc(t)}</p>`).join('')}</div>`);
+  if (s.type === 'skip' && s.why === 'korban') return hush('Lihat narator');
   if (s.type === 'skip') return s.why === 'kutuk' ? hush('Kamu dikutuk oleh para arwah, kamu tidak bisa menggunakan kekuatanmu.') : hush('Tidurlah');
   if (s.type === 'ghosts') return `${head('Siapa yang kamu kutuk?', 'Pilihanmu rahasia. Yang paling banyak dipilih tidak bisa memakai kekuatannya malam ini. Kalau seri, tidak ada yang kena.')}${dock(s.targets, { pick: 'curse', on: [s.mine] })}`;
   if (s.done && s.k === 'J') return hush('Lihat narator');
