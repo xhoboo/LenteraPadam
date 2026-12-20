@@ -69,12 +69,15 @@ test('susunan sendiri: karakter yang dibagikan persis yang dipilih, ruang dibata
   const room = createRoom();
   act(room, host, { type: 'custom', size: 6, deck: 'XAWWWL', bloodMoon: true });
   for (let i = 0; i < 5; i++) joinRoom(room, 'N' + i);
+  assert.throws(() => act(room, host, { type: 'deal' }), /Terapkan/);
+  act(room, host, { type: 'apply' });
   assert.throws(() => act(room, host, { type: 'deal' }), /untuk 6 pemain/);
   joinRoom(room, 'N5');
   assert.throws(() => joinRoom(room, 'N6'), /penuh/);
   assert.throws(() => act(room, host, { type: 'custom', size: 5, deck: 'XWWWW' }), /Sudah ada 6/);
   const id = { id: room.players[0].id }, v = viewFor(room, id);
-  assert(!('custom' in v) && !('level' in v), 'susunan tidak boleh terlihat pemain');
+  assert(!('custom' in v) && !('level' in v) && !('fresh' in v), 'susunan yang belum diterapkan tidak boleh terlihat pemain');
+  assert.equal(v.applied.custom.deck, 'XAWWWL', 'pemain melihat susunan yang sudah diterapkan');
   assert.throws(() => act(room, id, { type: 'custom', size: 6, deck: 'XWWWWW' }));
   const seats = new Set();
   for (let i = 0; i < 60; i++) {
@@ -92,7 +95,7 @@ test('1.500 game dengan susunan acak selalu selesai', () => {
     const n = 4 + i % 17, room = createRoom();
     for (let j = 0; j < n; j++) joinRoom(room, 'N' + j);
     act(room, host, { type: 'custom', size: n, deck: randomDeck(n), bloodMoon: i % 2 === 0 });
-    act(room, host, { type: 'deal' });
+    act(room, host, { type: 'apply' }); act(room, host, { type: 'deal' });
     assert(!('roles' in viewFor(room, { id: room.players[0].id })));
     playOut(room);
     assert(['terang', 'gelap'].includes(room.game.winner));
@@ -127,4 +130,41 @@ for (const kind of ['memori', 'supabase']) test(`${kind}: menutup ruang mengelua
     assert.equal((await call('state', { code }, p.token)).status, 404);
     assert.equal((await call('join', { code, name: 'Budi' })).status, 404);
   } finally { fake?.close(); }
+});
+
+test('Terapkan: pemain hanya melihat pengaturan yang diterapkan, dan Bagikan dikunci kalau pengaturan berubah', () => {
+  const room = createRoom(), id = () => ({ id: room.players[0].id });
+  for (let i = 0; i < 6; i++) joinRoom(room, 'N' + i);
+  assert.equal(viewFor(room, id()).applied, null);
+  assert.equal(viewFor(room, host).fresh, false);
+  act(room, host, { type: 'level', level: 'menengah' });
+  act(room, host, { type: 'apply' });
+  assert.deepEqual(viewFor(room, id()).applied, { level: 'menengah' });
+  assert.equal(viewFor(room, host).fresh, true);
+  act(room, host, { type: 'level', level: 'rendah' });
+  assert.equal(viewFor(room, host).fresh, false);
+  assert.deepEqual(viewFor(room, id()).applied, { level: 'menengah' }, 'pemain tetap melihat yang lama sampai diterapkan');
+  assert.throws(() => act(room, host, { type: 'deal' }), /Terapkan/);
+  act(room, host, { type: 'apply' });
+  act(room, host, { type: 'deal' });
+  assert.equal(room.game.level, 'rendah');
+  assert(!('applied' in viewFor(room, id())), 'pengaturan tidak dikirim lagi saat game berjalan');
+});
+
+test('kedok pilihan narator dipakai saat dimainkan, sisanya diacak dari karakter yang tidak dipakai', () => {
+  const room = createRoom();
+  for (let i = 0; i < 6; i++) joinRoom(room, 'N' + i);
+  act(room, host, { type: 'custom', size: 6, deck: 'XAWWDL', decoys: ['C', 'T'] });
+  assert.deepEqual(room.custom.decoys, ['C', 'T']);
+  act(room, host, { type: 'apply' }); act(room, host, { type: 'deal' });
+  assert.deepEqual(room.game.decoys, ['C', 'T']);
+  // Karakter yang dimainkan, karakter Gelap, dan Warga tidak bisa jadi kedok. Yang kurang diisi acak.
+  act(room, host, { type: 'lobby' });
+  act(room, host, { type: 'custom', size: 6, deck: 'XAWWDL', decoys: ['D', 'R', 'W', 'toString', 'B'] });
+  assert.equal(room.custom.decoys.length, 2);
+  assert.equal(room.custom.decoys[0], 'B');
+  for (const r of room.custom.decoys) assert(!'DLXAWKR'.includes(r), r);
+  // Kalau tersisa kurang dari 2 karakter Terang, kedoknya sebanyak yang ada.
+  act(room, host, { type: 'custom', size: 13, deck: 'XWDPTCSJBLKKW' });
+  assert.deepEqual(room.custom.decoys, []);
 });

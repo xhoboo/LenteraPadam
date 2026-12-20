@@ -5,7 +5,7 @@ import { ROLES, POOLS, FAIR, TESTED_MAX, isEvil, deckError, gelapRange, randomSe
 import { TESTED } from '../public/tested.js';
 
 // Id pemain sama dengan huruf karakternya: D, P, X. Karakter ganda: W1, W2, K1, K2.
-// Malam Merah mengikuti ukuran seperti aturan lama, supaya tes skenario tetap sama.
+// Malam Darah mengikuti ukuran seperti aturan lama, supaya tes skenario tetap sama.
 function make(deck, red = [5, 8, 11, 13, 16, 19].includes(deck.length)) {
   const seen = {};
   const players = [...deck].map(r => {
@@ -37,7 +37,7 @@ test('susunan acak: jumlah pas, Gelap dalam rentang, karakter dari levelnya, sei
     assert([...deck].every(r => (POOLS[lv].terang + POOLS[lv].gelap).includes(r)), `${lv} ${deck}`);
     assert(p >= FAIR[0] && p <= FAIR[1], `${lv} ${n} ${deck} ${p}`);
     // Untuk 4 sampai 8 pemain, ini sudah dipastikan saat tested.js dibuat dari simulasi.
-    if (bloodMoon && n > TESTED_MAX) assert(terangChance(deck, false) > FAIR[1], 'Malam Merah hanya kalau tanpanya Terang terlalu kuat');
+    if (bloodMoon && n > TESTED_MAX) assert(terangChance(deck, false) > FAIR[1], 'Malam Darah hanya kalau tanpanya Terang terlalu kuat');
     const g = E.newGame(people(n), lv), roles = g.ids.map(id => g.p[id].role);
     assert.equal(roles.length, n);
     assert.equal(g.decoys.length, 2);
@@ -89,7 +89,7 @@ test('karakter level menengah tidak keluar di level rendah', () => {
   }
 });
 
-test('malam pertama aman, kecuali Malam Merah', () => {
+test('malam pertama aman, kecuali Malam Darah', () => {
   let g = make('DPTSWXR'); night(g); assert.equal(g.announce.dead, null);
   g = make('DPCSX'); night(g, { P: ['D'], X: ['C'] }); assert.equal(g.announce.dead, 'C');
 });
@@ -103,8 +103,8 @@ test('Penjaga Pintu menahan serangan, tidak boleh orang yang sama', () => {
 test('racun: koin buruk menggagalkan penjaga dan membalik Dukun', () => {
   let g = make('DPTSWXR'); night(g); vote(g);
   night(g, { R: ['P'], P: ['D'], X: ['D'] }, bad); assert.equal(g.announce.dead, 'D');
-  g = make('DPTSWXR'); nightTo(g, 'D', { R: ['D'] }, bad); E.pick(g, 'D', ['X', 'W1']); assert.equal(g.step.answer, 'Tidak ada Sang Kelam');
-  g = make('DPTSWXR'); nightTo(g, 'D', { R: ['D'] }, good); E.pick(g, 'D', ['X', 'W1']); assert.equal(g.step.answer, 'Ada Sang Kelam');
+  g = make('DPTSWXR'); nightTo(g, 'D', { R: ['D'] }, bad); E.pick(g, 'D', ['X', 'W1']); assert.equal(g.step.answer, 'Tidak ada Sang Gelap');
+  g = make('DPTSWXR'); nightTo(g, 'D', { R: ['D'] }, good); E.pick(g, 'D', ['X', 'W1']); assert.equal(g.step.answer, 'Ada Sang Gelap');
 });
 
 test('Juru Telisik kebal racun', () => {
@@ -118,18 +118,18 @@ test('Pandai Besi kebal, kecuali saat dikutuk', () => {
   night(g, { arwah: { C: 'B' }, M: ['U'], P: ['D'], X: ['B'] }); assert.equal(g.announce.dead, 'B');
 });
 
-test('Musang menutupi Sang Kelam, Bayangan terbaca Sang Kelam', () => {
+test('Musang menutupi Sang Gelap, Bayangan terbaca Sang Gelap', () => {
   let g = make('DPTCBLXMU'); nightTo(g, 'T'); E.pick(g, 'T', ['U', 'D']); assert.equal(g.step.answer, 'Satu kubu');
-  g = make('DPTCBLXMU'); nightTo(g, 'D'); E.pick(g, 'D', ['X', 'U']); assert.equal(g.step.answer, 'Tidak ada Sang Kelam');
-  g = make('DPTCJSXRY'); nightTo(g, 'D', { R: ['S'] }); E.pick(g, 'D', ['Y', 'C']); assert.equal(g.step.answer, 'Ada Sang Kelam');
+  g = make('DPTCBLXMU'); nightTo(g, 'D'); E.pick(g, 'D', ['X', 'U']); assert.equal(g.step.answer, 'Tidak ada Sang Gelap');
+  g = make('DPTCJSXRY'); nightTo(g, 'D', { R: ['S'] }); E.pick(g, 'D', ['Y', 'C']); assert.equal(g.step.answer, 'Ada Sang Gelap');
 });
 
-test('Musang hanya menutupi Sang Kelam, bukan Bayangan Kelam', () => {
+test('Musang hanya menutupi Sang Gelap, bukan Bayangan Gelap', () => {
   const dukun = ids => { const g = make('DPTWWXUY'); nightTo(g, 'D'); E.pick(g, 'D', ids); return g.step.answer; };
-  assert.equal(dukun(['U', 'Y']), 'Ada Sang Kelam');
-  assert.equal(dukun(['X', 'U']), 'Tidak ada Sang Kelam');
-  assert.equal(dukun(['X', 'Y']), 'Ada Sang Kelam');
-  assert.equal(dukun(['U', 'W1']), 'Tidak ada Sang Kelam');
+  assert.equal(dukun(['U', 'Y']), 'Ada Sang Gelap');
+  assert.equal(dukun(['X', 'U']), 'Tidak ada Sang Gelap');
+  assert.equal(dukun(['X', 'Y']), 'Ada Sang Gelap');
+  assert.equal(dukun(['U', 'W1']), 'Tidak ada Sang Gelap');
 });
 
 test('Penjaga Pintu yang dikutuk boleh menjaga orang yang sama dua malam kemudian', () => {
@@ -171,7 +171,7 @@ test('Saksi yang dieksekusi tidak punya kekuatan', () => {
   night(g, { R: ['W1'], P: ['D'], X: ['W1'] }); assert.equal(g.announce.saksi, null);
 });
 
-test('kutukan arwah: Sang Kelam kebal, yang lain tetap dipanggil tanpa kekuatan', () => {
+test('kutukan arwah: Sang Gelap kebal, yang lain tetap dipanggil tanpa kekuatan', () => {
   const start = () => { const g = make('DPTSWXR'); night(g); vote(g, 'W1'); return g; };
   let g = start(); nightTo(g, 'X', { arwah: { W1: 'X' }, R: ['D'], P: ['D'] });
   assert.equal(g.cursed, 'X'); E.pick(g, 'X', ['T']); assert.equal(g.victim, 'T');
@@ -190,19 +190,19 @@ test('karakter yang mati atau baru jadi korban tetap dipanggil, korban tanpa jaw
   }
   assert.deepEqual(seen, ['arwah', 'R', 'P:mati', 'X', 'D:korban']);
   assert.equal(g.announce.dead, 'D');
-  // Malam Merah: Dukun bangun sesudah Sang Kelam sejak malam 1.
+  // Malam Darah: Dukun bangun sesudah Sang Gelap sejak malam 1.
   const red = make('DPTWWXR', true); nightTo(red, 'D', { P: ['T'], X: ['D'] });
   assert.equal(red.step.why, 'korban');
 });
 
-test('Kaum Gelap saling kenal, tetapi tidak tahu siapa Sang Kelam', () => {
+test('Kaum Gelap saling kenal, tetapi tidak tahu siapa Sang Gelap', () => {
   const g = make('DPTJCLKKXRFV'); E.startNight(g);
   assert.equal(g.step.k, 'gelap'); assert.deepEqual(g.step.actors.sort(), ['F', 'R', 'V', 'X']);
   for (const [id, lines] of Object.entries(g.step.lines)) {
     const text = lines.join(' ');
     assert(g.step.actors.filter(o => o !== id).every(o => text.includes(o)), 'semua teman disebut');
-    if (id !== 'X') assert.equal(lines[1], 'Sang Kelam ada di antara kalian, tetapi kamu tidak tahu yang mana.');
-    assert(!text.includes('Sang Kelam adalah'));
+    if (id !== 'X') assert.equal(lines[1], 'Sang Gelap ada di antara kalian, tetapi kamu tidak tahu yang mana.');
+    assert(!text.includes('Sang Gelap adalah'));
   }
 });
 

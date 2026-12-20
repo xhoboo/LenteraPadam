@@ -29,7 +29,7 @@ for (const kind of ['memori', 'supabase']) {
       const ready = await Promise.all(p.tokens.map(t => p.act(t, 'ready')));
       assert(ready.every(x => x.status === 200), JSON.stringify(ready.find(x => x.status !== 200)));
       assert.equal((await p.state(p.host)).view.players.filter(x => x.ready).length, 12);
-      await p.act(p.host, 'deal');
+      await p.act(p.host, 'apply'); await p.act(p.host, 'deal');
       // Semua pemain dijadikan arwah, lalu memilih bersamaan.
       const { room, version } = await store.read(p.code), g = room.game;
       Object.assign(g, { phase: 'night', night: 2, step: { k: 'arwah', type: 'ghosts', actors: g.ids, targets: g.ids, picks: {} }, queue: ['X'] });
@@ -52,12 +52,13 @@ test('tanpa token tidak ada yang bisa melihat atau mengubah ruang', async () => 
   assert.equal((await call('state', { code: "A'&x" }, p.host)).status, 404);
   assert.equal((await call('entah', {}, p.host)).status, 404);
   assert.equal((await p.act(p.tokens[0], 'deal')).status, 400);
-  await p.act(p.host, 'deal');
+  assert.equal((await p.act(p.tokens[0], 'apply')).status, 400);
+  await p.act(p.host, 'apply'); await p.act(p.host, 'deal');
   for (const token of p.tokens) {
     const res = await p.state(token), text = JSON.stringify(res);
     assert(!text.includes(p.host) && p.tokens.every(t => !text.includes(t)), 'token bocor');
     assert(!/"(roles|log|effects)":/.test(text), 'rahasia bocor');
-    assert.equal(text.includes('"decoys":'), res.view.me.role === 'X', 'kedok hanya untuk Sang Kelam');
+    assert.equal(text.includes('"decoys":'), res.view.me.role === 'X', 'kedok hanya untuk Sang Gelap');
   }
 });
 
@@ -87,7 +88,7 @@ test('kabar Realtime sampai ke HP dan tersambung lagi setelah putus', { skip: ty
     const p = await party(call, 5), { live } = await p.state(p.tokens[0]);
     l = listen(live, () => news++, up => status.push(up));
     await until(() => status.at(-1) === true);
-    await sleep(450); let n = news;
+    await p.act(p.host, 'apply'); await sleep(450); let n = news;
     await p.act(p.host, 'deal'); await until(() => news > n);
     for (const s of fake.sockets) s.drop();
     await until(() => status.at(-1) === false); await until(() => status.at(-1) === true);

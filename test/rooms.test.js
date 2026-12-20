@@ -8,7 +8,7 @@ function setup(n) {
   const room = createRoom(), host = { host: true };
   for (let i = 0; i < n; i++) joinRoom(room, 'Nama' + i);
   act(room, host, { type: 'level', level: 'menengah' });
-  act(room, host, { type: 'deal' });
+  act(room, host, { type: 'apply' }); act(room, host, { type: 'deal' });
   return { room, host };
 }
 
@@ -21,7 +21,7 @@ test('pemain tidak pernah menerima rahasia orang lain', () => {
         for (const k of ['roles', 'log', 'effects', 'decoys', 'level', 'bloodMoon', 'ghostVotes', 'claims', 'vote', 'last', 'hint', 'tally', 'voice']) assert(!(k in v), `${k} bocor`);
         assert(!text.includes(room.host) && !room.players.some(q => text.includes(q.token)), 'token bocor');
         assert.equal('role' in v.me, g.phase === 'roles', 'role hanya tampil saat dibagikan');
-        assert.equal('decoys' in v.me, g.phase === 'roles' && me.role === 'X', 'kedok hanya untuk Sang Kelam');
+        assert.equal('decoys' in v.me, g.phase === 'roles' && me.role === 'X', 'kedok hanya untuk Sang Gelap');
         assert.equal(!!v.step, !!awake, 'langkah orang lain bocor');
         if (v.step) assert(!['detail', 'picks', 'actors'].some(k => k in v.step) && (g.step.type === 'ghosts' || !('targets' in v.step)));
         if (v.step?.lines && !isEvil(me.role)) assert.equal(me.role, 'K');
@@ -56,12 +56,12 @@ test('tombol siap, dan kembali belum siap untuk game berikutnya', () => {
   assert.throws(() => act(room, { id }, { type: 'ready' }));
   act(room, host, { type: 'lobby' }); act(room, { id }, { type: 'ready' });
   assert.equal(viewFor(room, host).players[0].ready, true);
-  act(room, host, { type: 'deal' }); act(room, host, { type: 'lobby' }); assert.equal(room.players[0].ready, false);
+  act(room, host, { type: 'apply' }); act(room, host, { type: 'deal' }); act(room, host, { type: 'lobby' }); assert.equal(room.players[0].ready, false);
 });
 
 test('pemain tidak bisa memakai perintah narator', () => {
   const { room } = setup(7);
-  for (const type of ['night', 'next', 'pick', 'openVote', 'execute', 'spend', 'show', 'revenge', 'deal', 'lobby', 'kick', 'claim', 'level', 'custom', 'bots']) assert.throws(() => act(room, { id: room.players[0].id }, { type, id: room.players[1].id, level: 'rendah' }));
+  for (const type of ['night', 'next', 'pick', 'openVote', 'execute', 'spend', 'show', 'revenge', 'deal', 'lobby', 'kick', 'claim', 'level', 'custom', 'apply', 'bots']) assert.throws(() => act(room, { id: room.players[0].id }, { type, id: room.players[1].id, level: 'rendah' }));
 });
 
 test('masuk ulang dengan nama sama butuh izin narator', () => {
@@ -81,7 +81,7 @@ test('level dan pemain dengan nama bawaan JavaScript ditolak', () => {
   for (const level of ['toString', '__proto__', 'constructor', 'custom']) assert.throws(() => act(room, host, { type: 'level', level }));
   assert.equal(room.level, 'rendah');
   for (let i = 0; i < 5; i++) joinRoom(room, 'N' + i);
-  act(room, host, { type: 'deal' });
+  act(room, host, { type: 'apply' }); act(room, host, { type: 'deal' });
   for (const id of ['__proto__', 'constructor', 'toString']) assert.throws(() => act(room, host, { type: 'show', id }));
 });
 

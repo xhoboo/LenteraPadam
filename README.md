@@ -58,9 +58,9 @@ Melihat semua layar sekaligus: buka `/debug` (misalnya https://lenterapadam.verc
 
 ## Cara pakai
 
-1. Narator menekan **Buat ruang sebagai narator**, lalu membagikan kode 4 huruf.
-2. Pemain memasukkan kode dan nama, membaca daftar karakter, lalu menekan **Siap**.
-3. Narator memilih level, atau **Atur sendiri** untuk menentukan jumlah pemain dan karakternya. Lalu **Bagikan karakter**.
+1. Narator menekan **Buat Ruang Sebagai Narator**, lalu membagikan kode 4 huruf.
+2. Pemain memasukkan kode dan nama, lalu menekan **Siap**. Sambil menunggu, HP pemain menampilkan Karakter Singkat.
+3. Narator memilih level, atau **Atur Sendiri** untuk menentukan jumlah pemain, karakter, dan kedoknya. Lalu **Terapkan**: pengaturannya muncul di HP pemain. Setelah itu **Bagikan Karakter** (terkunci sampai pengaturan terbaru diterapkan).
 4. Malam: narator memanggil karakter yang tampil di layarnya dan mengklik orang yang ditunjuk pemain itu. Jawabannya muncul di HP pemain, kecuali Pemburu Jejak: narator menyampaikan jawabannya langsung.
 5. Siang: semua HP menampilkan siapa yang mati dan kubunya. Setelah debat, narator membuka vote, menghitung, lalu mengklik siapa yang mati.
 
@@ -75,6 +75,7 @@ Ruang dihapus saat narator menekan **Kembali** di ruang tunggu, atau setelah 12 
 |---|---|
 | `public/roles.js` | Karakter, pengacak susunan seimbang beserta bobot tiap karakter, teks narator |
 | `public/app.js`, `style.css` | Tampilan |
+| `public/cara-bermain.*`, `public/karakter.*` | Halaman Cara Bermain dan Karakter Wiki |
 | `public/live.js` | Sambungan ke Supabase Realtime |
 | `lib/engine.js` | Aturan game |
 | `lib/rooms.js` | Hak akses, dan apa yang boleh dilihat tiap orang |
