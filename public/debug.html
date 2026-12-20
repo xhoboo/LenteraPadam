@@ -40,6 +40,37 @@
   .phone .screen { min-height: 100%; }
   .phone .sheet { max-height: 86%; }
   .dbg-empty { padding: 3rem 1.25rem; color: #98989d; }
+  .dbg-toggle, .dbg-filters { display: contents; }
+  .dbg-toggle { display: none; }
+  /* Layar HP (misalnya iPhone SE, 375 px): yang menempel hanya satu baris tipis; filter dan daftar bagian dibuka lewat tombol.
+     Contoh HP tetap digambar 390×844, lalu diperkecil (zoom) supaya pas selebar layar. --z dan --zs dihitung di debug.js. */
+  @media (max-width: 640px) {
+    .dbg-head { padding: .5rem .75rem; gap: .5rem; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+    .dbg-row { flex-wrap: nowrap; gap: .5rem; }
+    .dbg-row h1 { font-size: 1rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dbg-toggle { display: inline-flex; align-items: center; gap: .375rem; flex: none; min-height: 2.75rem; padding: 0 .875rem; border: 0; border-radius: .75rem; background: #3a3a3c; color: #ececec; font: 600 .875rem Inter, sans-serif; }
+    .dbg-toggle svg { transition: transform .15s; }
+    .dbg-head.open .dbg-toggle svg { transform: rotate(180deg); }
+    .dbg-head.open .dbg-row { flex-wrap: wrap; }
+    .dbg-head.open .dbg-row h1 { flex: 1; }
+    .dbg-filters { display: none; }
+    .dbg-head.open .dbg-filters { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem .75rem; width: 100%; }
+    .dbg-label { margin: 0; }
+    .dbg-row .seg button { padding: 0 .25rem; }
+    .dbg-nav { display: none; }
+    .dbg-head.open .dbg-nav { display: grid; grid-template-columns: 1fr; gap: 0; border-top: 1px solid #3a3a3c; padding-top: .25rem; }
+    .dbg-head.open .dbg-nav a { display: block; padding: .5rem 0; }
+    .dbg-sec { padding: 1.25rem .75rem 0; scroll-margin-top: 3.75rem; }
+    .dbg-sec > h2 { font-size: 1.1875rem; }
+    .dbg-grid { gap: 1.25rem .75rem; padding: .75rem 0 1.25rem; }
+    .shot { width: 100%; }
+    .shot .phone { zoom: var(--z, 1); }
+    .small .dbg-grid { zoom: normal; gap: 1rem .75rem; }
+    .small .shot { width: calc(50% - .375rem); gap: .375rem; }
+    .small .shot .phone { zoom: var(--zs, .43); border-radius: 2.5rem; }
+    .small .shot figcaption { font-size: .75rem; min-height: 0; }
+    .small .shot figcaption small { font-size: .6875rem; }
+  }
 </style>
 </head>
 <body data-debug="1" data-theme="night">
@@ -60,9 +91,12 @@
 <header class="dbg-head">
   <div class="dbg-row">
     <h1>Lentera Padam · semua layar</h1>
-    <span class="dbg-label">Peran</span><div class="seg" data-f="role"><button data-v="" aria-pressed="true">Semua</button><button data-v="narator" aria-pressed="false">Narator</button><button data-v="pemain" aria-pressed="false">Pemain</button></div>
-    <span class="dbg-label">Jumlah pemain</span><div class="seg" data-f="n"><button data-v="" aria-pressed="true">Semua</button><button data-v="4" aria-pressed="false">4</button><button data-v="5" aria-pressed="false">5</button><button data-v="12" aria-pressed="false">12</button><button data-v="20" aria-pressed="false">20</button></div>
-    <span class="dbg-label">Ukuran</span><div class="seg" data-f="size"><button data-v="" aria-pressed="true">Besar</button><button data-v="small" aria-pressed="false">Kecil</button></div>
+    <button class="dbg-toggle" type="button" aria-expanded="false" aria-controls="dbg-panel"><span id="dbg-sum">Filter</span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="dbg-filters" id="dbg-panel">
+      <span class="dbg-label">Peran</span><div class="seg" data-f="role"><button data-v="" aria-pressed="true">Semua</button><button data-v="narator" aria-pressed="false">Narator</button><button data-v="pemain" aria-pressed="false">Pemain</button></div>
+      <span class="dbg-label">Jumlah pemain</span><div class="seg" data-f="n"><button data-v="" aria-pressed="true">Semua</button><button data-v="4" aria-pressed="false">4</button><button data-v="5" aria-pressed="false">5</button><button data-v="12" aria-pressed="false">12</button><button data-v="20" aria-pressed="false">20</button></div>
+      <span class="dbg-label">Ukuran</span><div class="seg" data-f="size"><button data-v="" aria-pressed="true">Besar</button><button data-v="small" aria-pressed="false">Kecil</button></div>
+    </div>
   </div>
   <nav class="dbg-nav" id="nav"></nav>
 </header>

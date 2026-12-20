@@ -3,6 +3,7 @@ import { snapshot } from './app.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const main = document.getElementById('debug'), nav = document.getElementById('nav');
+const head = document.querySelector('.dbg-head'), toggle = head.querySelector('.dbg-toggle'), sum = document.getElementById('dbg-sum');
 const filter = { role: '', n: '', size: '' };
 
 let data;
@@ -42,8 +43,32 @@ function apply() {
   }
   for (const sec of main.querySelectorAll('.dbg-sec')) sec.hidden = !counts[sec.dataset.group];
   nav.innerHTML = data.groups.filter(g => counts[g.code]).map(g => `<a href="#sec-${g.code}"><b>${g.code}</b>${esc(g.title)} <span>${counts[g.code]}</span></a>`).join('');
+  // Ringkasan di tombol Filter (hanya tampil di layar HP), supaya filter yang aktif tetap terlihat saat panel tertutup.
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const parts = [filter.role && filter.role[0].toUpperCase() + filter.role.slice(1), filter.n && `${filter.n} pmn`, filter.size && 'Kecil'].filter(Boolean);
+  sum.textContent = `${parts.length ? parts.join(' · ') : 'Filter'} · ${total}`;
+  fit();
 }
-document.querySelector('.dbg-head').addEventListener('click', e => {
+
+// Di layar HP, contoh HP (390 px) diperkecil supaya pas selebar layar: --z untuk 1 kolom, --zs untuk 2 kolom (mode Kecil).
+function fit() {
+  const sec = main.querySelector('.dbg-sec:not([hidden])');
+  if (!sec) return;
+  const cs = getComputedStyle(sec), w = sec.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const z = v => String(Math.min(1, Math.floor(v / 390 * 1000) / 1000));
+  document.body.style.setProperty('--z', z(w));
+  document.body.style.setProperty('--zs', z((w - 12) / 2));
+}
+addEventListener('resize', fit);
+
+function setOpen(open) {
+  head.classList.toggle('open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+}
+toggle.addEventListener('click', () => setOpen(!head.classList.contains('open')));
+// Memilih bagian menutup panel dulu, supaya lompatannya dihitung dari bar yang sudah tipis.
+nav.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
+head.addEventListener('click', e => {
   const b = e.target.closest('.seg button');
   if (!b) return;
   const seg = b.parentElement;
